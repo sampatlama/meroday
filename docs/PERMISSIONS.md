@@ -1,0 +1,142 @@
+# Permissions
+
+All authorization is enforced **in the database**. The app's role checks only decide what UI to
+show. Every rule below is covered by a test in
+[`supabase/tests/database`](../supabase/tests/database). The schema itself is described in
+[DATABASE.md](DATABASE.md).
+
+## Roles
+
+| Database role   | Who                                    | Access                                                                    |
+| --------------- | -------------------------------------- | ------------------------------------------------------------------------- |
+| `anon`          | Not signed in                          | **Nothing** except `get_invitation` (invite preview). No table privileges |
+| `authenticated` | Any signed-in user                     | Grants below, filtered by RLS                                             |
+| `service_role`  | Backend only (Edge Functions, workers) | Bypasses RLS. **Never shipped in the app**                                |
+
+Inside a business, a user's **membership role** decides access:
+
+| Role         | Scope                                                                      |
+| ------------ | -------------------------------------------------------------------------- |
+| **Owner**    | Whole business                                                             |
+| **Manager**  | `location_id` null → every location; set → that location only ("in scope") |
+| **Employee** | Own data, plus read access to basic business information                   |
+
+Only **active** memberships grant anything. A deactivated member loses access immediately.
+
+## Access matrix
+
+✅ allowed · 🔸 limited (see note) · — denied
+
+| Table / action                                                 |                                          Owner                                           |              Manager (in scope)               |                     Employee                      | Other business / outsider |
+| -------------------------------------------------------------- | :--------------------------------------------------------------------------------------: | :-------------------------------------------: | :-----------------------------------------------: | :-----------------------: |
+| **businesses** read                                            |                                            ✅                                            |                      ✅                       |                        ✅                         |             —             |
+| businesses update (name, country, timezone, industry, address) |                                            ✅                                            |                       —                       |                         —                         |             —             |
+| businesses create                                              |       via `create_business` (any signed-in user becomes owner of the new business)       |                                               |                                                   |                           |
+| **locations** read                                             |                                            ✅                                            |                      ✅                       |                        ✅                         |             —             |
+| locations create/update/delete                                 |                                            ✅                                            |                       —                       |                         —                         |             —             |
+| **departments, positions** read                                |                                            ✅                                            |                      ✅                       |                        ✅                         |             —             |
+| departments, positions write                                   |                                            ✅                                            |                       —                       |                         —                         |             —             |
+| **memberships** read                                           |                                          ✅ all                                          |              ✅ all in business               |                    🔸 own only                    |             —             |
+| memberships update (role, status, location)                    |                                           ✅ ¹                                           |                       —                       |                         —                         |             —             |
+| memberships insert/delete                                      | only through `create_business` / `accept_invitation`; never deleted (deactivate instead) |                                               |                                                   |                           |
+| **employee_details** read                                      |                                            ✅                                            |             ✅ employees in scope             |                    🔸 own only                    |             —             |
+| employee_details write                                         |                                            ✅                                            |             ✅ employees in scope             |                         —                         |             —             |
+| **profiles** read                                              |                                        ✅ members                                        |                  ✅ members                   |             🔸 self + owners/managers             |       🔸 self only        |
+| profiles update                                                |                              🔸 own name and language only                               |                    🔸 own                     |                      🔸 own                       |          🔸 own           |
+| **invitations** read                                           |                                            ✅                                            |       🔸 employee invitations in scope        |                         —                         |             —             |
+| create (`create_invitation`)                                   |                                  ✅ manager or employee                                  |      🔸 employee, to a location in scope      |                         —                         |             —             |
+| revoke (`revoke_invitation`)                                   |                                            ✅                                            |          🔸 those they could create           |                         —                         |             —             |
+| accept (`accept_invitation`)                                   |             the invited person only (token **and** matching confirmed email)             |                                               |                                                   |                           |
+| **schedules** read                                             |                                            ✅                                            | ✅ all statuses in scope; published elsewhere |            🔸 published/archived only             |             —             |
+| schedules create                                               |                                            ✅                                            |         ✅ in scope (always as draft)         |                         —                         |             —             |
+| schedules update (`status`)                                    |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
+| schedules delete                                               |                                        🔸 drafts                                         |              🔸 drafts in scope               |                         —                         |             —             |
+| **shifts** read                                                |                                            ✅                                            |                  ✅ in scope                  | 🔸 **own shifts in published/archived schedules** |             —             |
+| shifts create/update/delete                                    |                                           ✅ ²                                           |                 ✅ in scope ²                 |                         —                         |             —             |
+| **shift_breaks** read                                          |                                            ✅                                            |                  ✅ in scope                  |          🔸 breaks of own visible shifts          |             —             |
+| shift_breaks write                                             |                                           ✅ ²                                           |                 ✅ in scope ²                 |                         —                         |             —             |
+| **pdf_imports** read/create/delete                             |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
+| pdf_imports update                                             |                                 🔸 `schedule_id` only ³                                  |            🔸 `schedule_id` only ³            |                         —                         |             —             |
+| **roster-imports bucket** read/upload/delete                   |                                            ✅                                            |            ✅ own location folders            |                         —                         |             —             |
+| **notifications** read                                         |                                          🔸 own                                          |                    🔸 own                     |                      🔸 own                       |             —             |
+| notifications update                                           |                                  🔸 own `read_at` only                                   |               🔸 own `read_at`                |                 🔸 own `read_at`                  |             —             |
+| **audit_logs** read                                            |                                            ✅                                            |                       —                       |                         —                         |             —             |
+| audit_logs write                                               |                                    — (triggers only)                                     |                       —                       |                         —                         |             —             |
+
+¹ Owners can't change their own role, and the last active owner can't be demoted or deactivated.
+² Not in archived schedules.
+³ Processing status and results are written only by the backend worker (service role).
+
+## Column-level protection
+
+Clients can only write the columns granted to them. Everything else is set by defaults or
+triggers, and an attempt to write it fails with `permission denied`:
+
+| Table                   | Client-writable columns                                                 |
+| ----------------------- | ----------------------------------------------------------------------- |
+| profiles                | `full_name`, `preferred_locale`                                         |
+| businesses              | `name`, `country_code`, `timezone`                                      |
+| locations               | `business_id` (insert only), `name`, `address`, `timezone`, `is_active` |
+| memberships             | `role`, `status`, `location_id`                                         |
+| employee_details        | keys on insert; contract fields                                         |
+| schedules               | `business_id`, `location_id`, `week_start` (insert), `status`           |
+| shifts                  | keys (insert), `membership_id`, `position_id`, times, `notes`, `status` |
+| shift_breaks            | keys (insert), times, `is_paid`                                         |
+| pdf_imports             | keys, `storage_path`, file metadata (insert), `schedule_id`             |
+| notifications           | `read_at`                                                               |
+| invitations, audit_logs | none (RPC / trigger only)                                               |
+
+Clients can never write `published_at`/`published_by`, `created_by`, `uploaded_by`,
+extraction results, notification content or audit entries. `invitations.token_hash` can't
+even be **read**: select explicit columns from `invitations`, not `*`.
+
+## Preventing privilege escalation
+
+- **No self-service memberships.** There is no INSERT privilege on `memberships`. Joining a
+  business requires an owner/manager-issued invitation.
+- **Only owners change roles**, and nobody can change their own role.
+- **Owners can't be invited.** The `invitations.role` CHECK allows only `manager` and `employee`.
+  Ownership is granted by promoting an existing member.
+- **Managers can't widen their scope.** They have no update access to memberships, can invite
+  only employees, and only to locations they manage.
+- **Every business keeps at least one active owner**, enforced by a trigger.
+- Membership `business_id` and `user_id` are immutable.
+
+## Invitation security
+
+1. `create_invitation` generates 32 random bytes (256 bits) and stores only
+   `hex(sha256(token))`. The raw token is returned **once**, to be delivered to the invitee (by
+   an Edge Function sending an email, in a later milestone).
+2. `accept_invitation(token)` succeeds only if the invitation is pending, not expired (7 days by
+   default), and the caller's **confirmed** auth email equals the invited email.
+3. `get_invitation(token)` lets the link holder (even signed out) see the business, role and
+   email. It returns nothing for invalid tokens and grants no access.
+4. Every failure returns the same message, `invitation is invalid or has expired`, so tokens
+   can't be probed.
+5. An invitation is single-use. Pending invitations can be revoked, and only one pending
+   invitation per email per business is allowed. Expired ones are revoked automatically when
+   the person is re-invited.
+6. Token hashes are excluded from audit log entries and are not readable by any client.
+
+## Storage
+
+Bucket `roster-imports` is private. The policies parse the object name
+`<business_id>/<location_id>/<file>` and require `can_manage_location(business_id, location_id)`.
+Malformed names and `..` are rejected. No update policy exists, so files are immutable.
+
+## Service role
+
+The service-role key bypasses RLS and must **only** be used by trusted backend code (Supabase
+Edge Functions, CI, migrations). It must never appear in the mobile app, `EXPO_PUBLIC_*`
+variables, the repository, or logs. The app uses only the anon/publishable key.
+
+## Checklist for new tables
+
+1. Add `business_id` and composite foreign keys to the parents.
+2. `alter table … enable row level security`.
+3. Grant only the needed privileges to `authenticated` (column lists for insert/update), and
+   nothing to `anon`.
+4. Write policies using the `private.*` helpers; never query `memberships` directly inside a
+   policy (it would recurse).
+5. Add an audit trigger if the data matters.
+6. Add tests to the isolation suite (`tests.visible_rows`) and a role-specific suite.

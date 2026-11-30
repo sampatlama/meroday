@@ -1,0 +1,231 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+
+import { useActiveMembership } from '@/features/auth/hooks/useAppAccess';
+import {
+  fetchPendingInvitations,
+  revokeInvitation,
+} from '@/features/invitations/api/invitationApi';
+import { fetchCatalog, fetchRosterMembers } from '@/features/scheduling/api/scheduleApi';
+import type { RosterMember } from '@/features/scheduling/domain/roster';
+import {
+  AppText,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  ListItem,
+  Notice,
+  Screen,
+  ScreenHeader,
+  Section,
+  SkeletonCard,
+  TextField,
+} from '@/shared/components';
+import { useTranslation } from '@/shared/i18n';
+import { errorKey } from '@/shared/lib/errors';
+import { queryKeys } from '@/shared/lib/queryClient';
+import { requireSupabase } from '@/shared/lib/supabase';
+
+import { fetchTeam } from '../api/teamApi';
+import { MemberAssignmentSheet } from '../components/MemberAssignmentSheet';
+
+/** Manager/owner "Team" tab: real members, pending invitations and the invite action. */
+export function EmployeesScreen() {
+  const { t, locale } = useTranslation();
+  const queryClient = useQueryClient();
+  const membership = useActiveMembership();
+  const businessId = membership?.businessId ?? '';
+  const [query, setQuery] = useState('');
+  const [assigning, setAssigning] = useState<RosterMember | null>(null);
+
+  const team = useQuery({
+    queryKey: queryKeys.team(businessId),
+    queryFn: () => fetchTeam(requireSupabase(), businessId),
+    enabled: Boolean(businessId),
+  });
+  // Department and default position per member, for display and assignment.
+  const rosterMembers = useQuery({
+    queryKey: queryKeys.rosterMembers(businessId),
+    queryFn: () => fetchRosterMembers(requireSupabase(), businessId),
+    enabled: Boolean(businessId),
+  });
+  const catalog = useQuery({
+    queryKey: queryKeys.catalog(businessId),
+    queryFn: () => fetchCatalog(requireSupabase(), businessId),
+    enabled: Boolean(businessId),
+  });
+  const rosterById = new Map((rosterMembers.data ?? []).map((m) => [m.membershipId, m]));
+  const departmentName = new Map((catalog.data?.departments ?? []).map((d) => [d.id, d.name]));
+  const positionName = new Map((catalog.data?.positions ?? []).map((p) => [p.id, p.name]));
+
+  const invitations = useQuery({
+    queryKey: queryKeys.invitations(businessId),
+    queryFn: () => fetchPendingInvitations(requireSupabase(), businessId),
+    enabled: Boolean(businessId),
+  });
+  const revoke = useMutation({
+    mutationFn: (id: string) => revokeInvitation(requireSupabase(), id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations(businessId) }),
+  });
+
+  const results = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase();
+    return (team.data ?? []).filter(
+      (m) =>
+        !q ||
+        m.fullName.toLocaleLowerCase().includes(q) ||
+        (m.email ?? '').toLocaleLowerCase().includes(q),
+    );
+  }, [team.data, query]);
+
+  const formatDate = (iso: string) =>
+    new Intl.DateTimeFormat(locale === 'de' ? 'de-AT' : 'en-GB', {
+      dateStyle: 'medium',
+      timeZone: membership?.timezone,
+    }).format(new Date(iso));
+
+  return (
+    <Screen testID="screen-manager-employees">
+      <ScreenHeader
+        title={t('team.title')}
+        actions={
+          <Button
+            testID="team-invite"
+            label={t('team.invite')}
+            icon="person-add-outline"
+            size="sm"
+            onPress={() => router.push('/invite-member')}
+          />
+        }
+      />
+
+      {team.isPending ? (
+        <>
+          <SkeletonCard />
+          <SkeletonCard />
+        </>
+      ) : team.isError ? (
+        <Card>
+          <ErrorState message={t(errorKey(team.error))} onRetry={() => team.refetch()} />
+        </Card>
+      ) : (
+        <>
+          <TextField
+            testID="employee-search"
+            label={t('team.searchLabel')}
+            placeholder={t('team.searchPlaceholder')}
+            leftIcon="search-outline"
+            value={query}
+            onChangeText={setQuery}
+            autoCorrect={false}
+            autoCapitalize="none"
+          />
+          <Section title={`${t('team.members')} (${team.data.length})`}>
+            {results.length === 0 ? (
+              <Card>
+                <EmptyState
+                  compact
+                  icon="search-outline"
+                  title={t('team.noResultsTitle')}
+                  message={t('team.noResultsMessage', { query: query.trim() })}
+                />
+              </Card>
+            ) : (
+              <Card padding="lg" style={{ paddingVertical: 4 }}>
+                {results.map((member, index) => (
+                  <ListItem
+                    key={member.membershipId}
+                    testID={`team-member-${member.membershipId}`}
+                    title={member.fullName}
+                    subtitle={[
+                      member.email,
+                      member.locationName,
+                      departmentName.get(rosterById.get(member.membershipId)?.departmentId ?? ''),
+                      positionName.get(
+                        rosterById.get(member.membershipId)?.defaultPositionId ?? '',
+                      ),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    onPress={
+                      rosterById.has(member.membershipId) && catalog.data
+                        ? () => setAssigning(rosterById.get(member.membershipId)!)
+                        : undefined
+                    }
+                    leading={<Avatar name={member.fullName} />}
+                    trailing={
+                      member.role !== 'employee' ? (
+                        <Badge label={t(`roles.${member.role}`)} tone="accent" />
+                      ) : undefined
+                    }
+                    divider={index < results.length - 1}
+                  />
+                ))}
+              </Card>
+            )}
+            {team.data.length === 1 && !query ? (
+              <Card variant="tonal">
+                <EmptyState
+                  compact
+                  icon="people-outline"
+                  title={t('team.onlyYouTitle')}
+                  message={t('team.onlyYouMessage')}
+                  action={{ label: t('team.invite'), onPress: () => router.push('/invite-member') }}
+                />
+              </Card>
+            ) : null}
+          </Section>
+        </>
+      )}
+
+      <Section title={t('invitations.pending')}>
+        {revoke.isError ? <Notice tone="danger" message={t(errorKey(revoke.error))} /> : null}
+        {invitations.isPending ? (
+          <SkeletonCard />
+        ) : invitations.isError ? (
+          <Card>
+            <ErrorState
+              message={t(errorKey(invitations.error))}
+              onRetry={() => invitations.refetch()}
+            />
+          </Card>
+        ) : invitations.data.length === 0 ? (
+          <AppText tone="muted">{t('invitations.noPending')}</AppText>
+        ) : (
+          <Card padding="lg" style={{ paddingVertical: 4 }}>
+            {invitations.data.map((inv, index) => (
+              <ListItem
+                key={inv.id}
+                testID={`pending-invite-${inv.id}`}
+                title={inv.email}
+                subtitle={`${t(`roles.${inv.role}`)} · ${t('invitations.expires', { date: formatDate(inv.expiresAt) })}`}
+                trailing={
+                  <Button
+                    label={t('invitations.revoke')}
+                    variant="ghost"
+                    size="sm"
+                    loading={revoke.isPending && revoke.variables === inv.id}
+                    onPress={() => revoke.mutate(inv.id)}
+                  />
+                }
+                divider={index < invitations.data.length - 1}
+              />
+            ))}
+          </Card>
+        )}
+      </Section>
+      {catalog.data ? (
+        <MemberAssignmentSheet
+          member={assigning}
+          businessId={businessId}
+          catalog={catalog.data}
+          onClose={() => setAssigning(null)}
+        />
+      ) : null}
+    </Screen>
+  );
+}

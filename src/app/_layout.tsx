@@ -1,0 +1,108 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { useAppAccess } from '@/features/auth/hooks/useAppAccess';
+import { initializeAuth } from '@/features/auth/store/sessionStore';
+import { useActiveBusinessStore } from '@/features/businesses/store/activeBusinessStore';
+import { usePendingInviteStore } from '@/features/invitations/store/pendingInviteStore';
+import { ErrorState, Screen } from '@/shared/components';
+import { useTranslation } from '@/shared/i18n';
+import { createQueryClient } from '@/shared/lib/queryClient';
+import { supabase } from '@/shared/lib/supabase';
+import { colors } from '@/shared/theme';
+
+export default function RootLayout() {
+  const [queryClient] = useState(createQueryClient);
+
+  useEffect(() => {
+    void useActiveBusinessStore.getState().hydrate();
+    void usePendingInviteStore.getState().hydrate();
+    if (!supabase) return;
+    // Restores the persisted session and keeps the store in sync with Supabase Auth.
+    return initializeAuth(supabase);
+  }, []);
+
+  return (
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <RootNavigator />
+      </QueryClientProvider>
+      <StatusBar style="dark" />
+    </SafeAreaProvider>
+  );
+}
+
+/**
+ * Which areas are reachable is derived from `useAppAccess`, i.e. from the session and the
+ * memberships returned by the server under RLS. When a guard turns false, Expo Router
+ * leaves the area and the entry route (`index`) redirects to the right place.
+ * These guards only choose UI; every data access is authorized again by the database.
+ */
+function RootNavigator() {
+  const { t } = useTranslation();
+  const access = useAppAccess();
+
+  if (access.kind === 'config') {
+    return (
+      <Screen centered edges={['top', 'bottom']}>
+        <ErrorState title={t('errors.configTitle')} message={t('errors.configMessage')} />
+      </Screen>
+    );
+  }
+
+  const signedOut = access.kind === 'signedOut';
+  const onboarding = access.kind === 'noBusiness' || access.kind === 'needsLocation';
+  const manager = access.kind === 'ready' && access.experience === 'manager';
+  const employee = access.kind === 'ready' && access.experience === 'employee';
+
+  const modalHeader = (title: string) => ({
+    headerShown: true,
+    title,
+    headerTintColor: colors.accent,
+    headerTitleStyle: { color: colors.textPrimary },
+    headerStyle: { backgroundColor: colors.surface },
+  });
+
+  return (
+    <Stack
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
+    >
+      <Stack.Screen name="index" />
+
+      <Stack.Protected guard={signedOut}>
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="join" />
+      </Stack.Protected>
+
+      <Stack.Protected guard={onboarding}>
+        <Stack.Screen name="onboarding" />
+      </Stack.Protected>
+
+      <Stack.Protected guard={manager}>
+        <Stack.Screen name="manager" />
+        <Stack.Screen
+          name="invite-member"
+          options={{ ...modalHeader(t('invitations.inviteTitle')), presentation: 'modal' }}
+        />
+        <Stack.Screen name="locations" options={modalHeader(t('locations.title'))} />
+        <Stack.Screen name="catalog" options={modalHeader(t('catalog.title'))} />
+      </Stack.Protected>
+
+      <Stack.Protected guard={employee}>
+        <Stack.Screen name="employee" />
+      </Stack.Protected>
+
+      {/* Reachable in any state: opened from links. */}
+      <Stack.Screen name="invite" />
+      <Stack.Screen name="reset-password" />
+      <Stack.Screen name="auth-callback" />
+
+      <Stack.Protected guard={__DEV__}>
+        <Stack.Screen name="dev/components" options={modalHeader('Components')} />
+      </Stack.Protected>
+    </Stack>
+  );
+}

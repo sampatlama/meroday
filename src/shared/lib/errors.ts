@@ -1,0 +1,65 @@
+import type { TranslationKey } from '@/shared/i18n';
+
+/**
+ * Maps errors from Supabase Auth, PostgREST/RPC and the network to a user-facing
+ * translation key. Raw server messages are never shown to users.
+ */
+interface ErrorLike {
+  code?: unknown;
+  message?: unknown;
+  name?: unknown;
+  status?: unknown;
+}
+
+const AUTH_CODES: Record<string, TranslationKey> = {
+  invalid_credentials: 'errors.invalidCredentials',
+  email_not_confirmed: 'errors.emailNotConfirmed',
+  user_already_exists: 'errors.emailTaken',
+  email_exists: 'errors.emailTaken',
+  weak_password: 'errors.weakPassword',
+  over_email_send_rate_limit: 'errors.rateLimited',
+  over_request_rate_limit: 'errors.rateLimited',
+  flow_state_not_found: 'errors.linkExpired',
+  flow_state_expired: 'errors.linkExpired',
+  otp_expired: 'errors.linkExpired',
+  bad_code_verifier: 'errors.linkOtherDevice',
+  session_not_found: 'errors.sessionExpired',
+  same_password: 'errors.samePassword',
+};
+
+const POSTGRES_CODES: Record<string, TranslationKey> = {
+  '42501': 'errors.forbidden',
+  '23505': 'errors.duplicate',
+  '23514': 'errors.invalidData',
+  '23503': 'errors.invalidData',
+};
+
+export function errorKey(error: unknown): TranslationKey {
+  if (!error || typeof error !== 'object') return 'errors.unknown';
+  const e = error as ErrorLike;
+  const message = typeof e.message === 'string' ? e.message : '';
+  const code = typeof e.code === 'string' ? e.code : '';
+
+  if (message.includes('invitation is invalid or has expired')) return 'errors.invitationInvalid';
+  if (message.includes('cancel them instead')) return 'errors.publishedDelete';
+  if (message.includes('without working time')) return 'errors.publishNoWorkingTime';
+  if (message.includes('assigned to inactive members')) return 'errors.publishInactive';
+  if (message.includes('only draft schedules')) return 'errors.alreadyPublished';
+  if (message.includes('archived schedule')) return 'errors.scheduleArchived';
+  if (message.includes('within the schedule week')) return 'errors.outsideWeek';
+  if (code === '23P01') return 'errors.overlap';
+  if (message.includes('already a member')) return 'errors.alreadyMember';
+  if (code && code in AUTH_CODES) return AUTH_CODES[code] as TranslationKey;
+  if (code && code in POSTGRES_CODES) return POSTGRES_CODES[code] as TranslationKey;
+  if (
+    e.name === 'AuthRetryableFetchError' ||
+    message.includes('Network request failed') ||
+    message.includes('Failed to fetch') ||
+    e.status === 0
+  ) {
+    return 'errors.network';
+  }
+  if (message.toLowerCase().includes('invalid login credentials'))
+    return 'errors.invalidCredentials';
+  return 'errors.unknown';
+}
