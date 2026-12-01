@@ -1,10 +1,13 @@
 import { Tabs } from 'expo-router/js-tabs';
 
+import { useCalendarAutoSync } from '@/features/calendar';
 import { BottomTabBar, tabIcon } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
 
 export default function EmployeeTabsLayout() {
   const { t } = useTranslation();
+  // Keeps exported calendar events in step with schedule changes (when the user enabled it).
+  useCalendarAutoSync();
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <BottomTabBar {...props} />}>
       <Tabs.Screen

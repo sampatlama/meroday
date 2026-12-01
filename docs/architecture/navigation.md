@@ -24,12 +24,16 @@ src/app/
 | Employees   | `/manager/employees` | Team members, pending invitations, invite        |
 | Profile     | `/manager/profile`   | Identity, business, switcher, language, sign out |
 
-| Employee tab | Route                  | Screen                                |
-| ------------ | ---------------------- | ------------------------------------- |
-| Home         | `/employee/home`       | Next shift, week hours, upcoming      |
-| Shifts       | `/employee/shifts`     | Own published shifts by week/day      |
-| Statistics   | `/employee/statistics` | Planned hours this/last week, per day |
-| Profile      | `/employee/profile`    | Same profile view as managers         |
+| Employee tab | Route                  | Screen                                                        |
+| ------------ | ---------------------- | ------------------------------------------------------------- |
+| Home         | `/employee/home`       | Today, next shift, upcoming, week/month hours, recent changes |
+| Shifts       | `/employee/shifts`     | Own published shifts: week strip or month calendar            |
+| Statistics   | `/employee/statistics` | Planned hours week/month, shift count, average, history       |
+| Profile      | `/employee/profile`    | Same profile view as managers; employees open calendar export |
+
+Employee stack screens (header with back button): `/shift/[id]` (shift detail) and
+`/calendar-sync` (calendar export, optional `?shiftId=` preselects a shift).
+`/notification-settings` (push permission and preferences; managers and employees, from Profile).
 
 Route files only re-export screen components from `src/features/*/screens`.
 
@@ -47,7 +51,8 @@ memberships the server returns under RLS (see [AUTHENTICATION.md](../AUTHENTICAT
 | `(auth)/sign-in`, `sign-up`, `forgot-password`, `join` | signed out                                                |
 | `onboarding/*`                                         | signed in without a business, or owner without a location |
 | `manager/*`, `invite-member`, `locations`              | active business role is owner or manager                  |
-| `employee/*`                                           | active business role is employee                          |
+| `employee/*`, `shift/[id]`, `calendar-sync`            | active business role is employee                          |
+| `notification-settings`                                | signed in with an active business (any role)              |
 | `invite`, `reset-password`, `auth-callback`            | always (opened from links)                                |
 | `dev/components`                                       | development builds                                        |
 

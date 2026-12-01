@@ -13,6 +13,8 @@ import {
   fetchCatalog,
   fetchRosterMembers,
   fetchSchedule,
+  fetchScheduleNotifications,
+  fetchShiftById,
   fetchShiftsInRange,
   publishSchedule,
   saveMemberAssignment,
@@ -20,6 +22,7 @@ import {
   setShiftStatus,
 } from '@/features/scheduling/api/scheduleApi';
 import { buildRoster } from '@/features/scheduling/domain/roster';
+import { toScheduleChanges } from '@/features/scheduling/domain/scheduleChanges';
 import { buildBreakTimes, buildShiftTimes } from '@/features/scheduling/domain/shiftTimes';
 import { hasErrors, validateSchedule } from '@/features/scheduling/domain/validation';
 import { plannedMinutes } from '@/features/scheduling/domain/workingHours';
@@ -219,6 +222,7 @@ describe('manager scheduling workflow', () => {
 
   it('keeps drafts invisible to employees', async () => {
     expect(await fetchShiftsInRange(employee.client, businessId, rangeFrom, rangeTo)).toEqual([]);
+    expect(await fetchShiftById(employee.client, monShiftId)).toBeNull();
   });
 
   it('publishes: timestamp, publisher, visibility, notifications', async () => {
@@ -271,6 +275,22 @@ describe('manager scheduling workflow', () => {
       Date.parse(times(mon, '08:00', '17:00').startsAt),
     );
     expect(Date.parse(change.new.starts_at)).toBe(Date.parse(later.startsAt));
+  });
+
+  it('gives the employee shift details and a typed change history', async () => {
+    const shift = await fetchShiftById(employee.client, monShiftId);
+    expect(shift).toMatchObject({ id: monShiftId, notes: 'Später Beginn' });
+    expect(shift!.breaks).toHaveLength(1);
+
+    const changes = toScheduleChanges(
+      await fetchScheduleNotifications(employee.client, businessId),
+      employeeMembershipId,
+    );
+    expect(changes.map((c) => c.kind)).toEqual(['updated', 'published']);
+    expect(changes[0]).toMatchObject({ shiftId: monShiftId, read: false });
+    expect(changes[1]!.weekStart).toBe(weekStart);
+    // Managers do not see the employee's inbox.
+    expect(await fetchScheduleNotifications(owner.client, businessId)).toEqual([]);
   });
 
   it('does not delete published shifts but lets managers cancel them', async () => {

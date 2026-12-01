@@ -49,6 +49,7 @@ export type Database = {
           id: string;
           industry: Database['public']['Enums']['business_industry'] | null;
           name: string;
+          pdf_retention_days: number;
           postal_code: string | null;
           street_address: string | null;
           timezone: string;
@@ -63,6 +64,7 @@ export type Database = {
           id?: string;
           industry?: Database['public']['Enums']['business_industry'] | null;
           name: string;
+          pdf_retention_days?: number;
           postal_code?: string | null;
           street_address?: string | null;
           timezone?: string;
@@ -76,6 +78,7 @@ export type Database = {
           id?: string;
           industry?: Database['public']['Enums']['business_industry'] | null;
           name?: string;
+          pdf_retention_days?: number;
           postal_code?: string | null;
           street_address?: string | null;
           timezone?: string;
@@ -368,15 +371,67 @@ export type Database = {
           },
         ];
       };
+      notification_preferences: {
+        Row: {
+          created_at: string;
+          invitation: boolean;
+          push_enabled: boolean;
+          reminder_minutes_before: number;
+          schedule_published: boolean;
+          shift_cancelled: boolean;
+          shift_reminder: boolean;
+          shift_updated: boolean;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          invitation?: boolean;
+          push_enabled?: boolean;
+          reminder_minutes_before?: number;
+          schedule_published?: boolean;
+          shift_cancelled?: boolean;
+          shift_reminder?: boolean;
+          shift_updated?: boolean;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          invitation?: boolean;
+          push_enabled?: boolean;
+          reminder_minutes_before?: number;
+          schedule_published?: boolean;
+          shift_cancelled?: boolean;
+          shift_reminder?: boolean;
+          shift_updated?: boolean;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'notification_preferences_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       notifications: {
         Row: {
           body: string | null;
           business_id: string;
           created_at: string;
           data: NonNullable<Json>;
+          dedupe_key: string | null;
           id: string;
+          push_claimed_at: string | null;
+          push_status: string;
           read_at: string | null;
           recipient_id: string;
+          seq: number;
           title: string;
           type: Database['public']['Enums']['notification_type'];
         };
@@ -386,9 +441,13 @@ export type Database = {
           business_id: string;
           created_at?: string;
           data?: NonNullable<Json>;
+          dedupe_key?: string | null;
           id?: string;
+          push_claimed_at?: string | null;
+          push_status?: string;
           read_at?: string | null;
           recipient_id: string;
+          seq?: never;
           title: string;
           type: Database['public']['Enums']['notification_type'];
         };
@@ -397,76 +456,229 @@ export type Database = {
           business_id?: string;
           created_at?: string;
           data?: NonNullable<Json>;
+          dedupe_key?: string | null;
           id?: string;
+          push_claimed_at?: string | null;
+          push_status?: string;
           read_at?: string | null;
           recipient_id?: string;
+          seq?: never;
           title?: string;
           type?: Database['public']['Enums']['notification_type'];
         };
         Relationships: [
           {
-            foreignKeyName: 'notifications_recipient_fkey';
-            columns: ['business_id', 'recipient_id'];
+            foreignKeyName: 'notifications_business_fkey';
+            columns: ['business_id'];
+            isOneToOne: false;
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'notifications_recipient_profile_fkey';
+            columns: ['recipient_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      pdf_import_rows: {
+        Row: {
+          break_end: string | null;
+          break_minutes: number | null;
+          break_start: string | null;
+          business_id: string;
+          confidence: number;
+          created_at: string;
+          created_shift_id: string | null;
+          edited_at: string | null;
+          edited_by: string | null;
+          end_time: string | null;
+          extracted_name: string | null;
+          id: string;
+          import_id: string;
+          location_id: string;
+          match_candidates: NonNullable<Json>;
+          matched_membership_id: string | null;
+          page: number;
+          review_status: Database['public']['Enums']['import_row_status'];
+          row_index: number;
+          shift_date: string | null;
+          source_text: string | null;
+          start_time: string | null;
+          updated_at: string;
+          validation_errors: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          break_end?: string | null;
+          break_minutes?: number | null;
+          break_start?: string | null;
+          business_id: string;
+          confidence: number;
+          created_at?: string;
+          created_shift_id?: string | null;
+          edited_at?: string | null;
+          edited_by?: string | null;
+          end_time?: string | null;
+          extracted_name?: string | null;
+          id?: string;
+          import_id: string;
+          location_id: string;
+          match_candidates?: NonNullable<Json>;
+          matched_membership_id?: string | null;
+          page?: number;
+          review_status?: Database['public']['Enums']['import_row_status'];
+          row_index: number;
+          shift_date?: string | null;
+          source_text?: string | null;
+          start_time?: string | null;
+          updated_at?: string;
+          validation_errors?: NonNullable<Json>;
+        };
+        Update: {
+          break_end?: string | null;
+          break_minutes?: number | null;
+          break_start?: string | null;
+          business_id?: string;
+          confidence?: number;
+          created_at?: string;
+          created_shift_id?: string | null;
+          edited_at?: string | null;
+          edited_by?: string | null;
+          end_time?: string | null;
+          extracted_name?: string | null;
+          id?: string;
+          import_id?: string;
+          location_id?: string;
+          match_candidates?: NonNullable<Json>;
+          matched_membership_id?: string | null;
+          page?: number;
+          review_status?: Database['public']['Enums']['import_row_status'];
+          row_index?: number;
+          shift_date?: string | null;
+          source_text?: string | null;
+          start_time?: string | null;
+          updated_at?: string;
+          validation_errors?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'pdf_import_rows_created_shift_id_fkey';
+            columns: ['created_shift_id'];
+            isOneToOne: true;
+            referencedRelation: 'shifts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'pdf_import_rows_edited_by_fkey';
+            columns: ['edited_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'pdf_import_rows_import_fkey';
+            columns: ['import_id', 'business_id', 'location_id'];
+            isOneToOne: false;
+            referencedRelation: 'pdf_imports';
+            referencedColumns: ['id', 'business_id', 'location_id'];
+          },
+          {
+            foreignKeyName: 'pdf_import_rows_membership_fkey';
+            columns: ['business_id', 'matched_membership_id'];
             isOneToOne: false;
             referencedRelation: 'memberships';
-            referencedColumns: ['business_id', 'user_id'];
+            referencedColumns: ['business_id', 'id'];
           },
         ];
       };
       pdf_imports: {
         Row: {
           business_id: string;
+          confidence: number | null;
+          confirmed_by: string | null;
           created_at: string;
           error_details: Json | null;
           extraction_method: string | null;
           extraction_result: Json | null;
+          file_deleted_at: string | null;
+          file_sha256: string | null;
           file_size_bytes: number | null;
           id: string;
           imported_at: string | null;
           location_id: string;
           original_filename: string | null;
+          page_count: number | null;
+          processed_at: string | null;
+          retain_until: string | null;
           schedule_id: string | null;
           status: Database['public']['Enums']['pdf_import_status'];
           storage_path: string;
           updated_at: string;
           uploaded_by: string | null;
+          week_start: string | null;
         };
         ComputedFields: never;
         Insert: {
           business_id: string;
+          confidence?: number | null;
+          confirmed_by?: string | null;
           created_at?: string;
           error_details?: Json | null;
           extraction_method?: string | null;
           extraction_result?: Json | null;
+          file_deleted_at?: string | null;
+          file_sha256?: string | null;
           file_size_bytes?: number | null;
           id?: string;
           imported_at?: string | null;
           location_id: string;
           original_filename?: string | null;
+          page_count?: number | null;
+          processed_at?: string | null;
+          retain_until?: string | null;
           schedule_id?: string | null;
           status?: Database['public']['Enums']['pdf_import_status'];
           storage_path: string;
           updated_at?: string;
           uploaded_by?: string | null;
+          week_start?: string | null;
         };
         Update: {
           business_id?: string;
+          confidence?: number | null;
+          confirmed_by?: string | null;
           created_at?: string;
           error_details?: Json | null;
           extraction_method?: string | null;
           extraction_result?: Json | null;
+          file_deleted_at?: string | null;
+          file_sha256?: string | null;
           file_size_bytes?: number | null;
           id?: string;
           imported_at?: string | null;
           location_id?: string;
           original_filename?: string | null;
+          page_count?: number | null;
+          processed_at?: string | null;
+          retain_until?: string | null;
           schedule_id?: string | null;
           status?: Database['public']['Enums']['pdf_import_status'];
           storage_path?: string;
           updated_at?: string;
           uploaded_by?: string | null;
+          week_start?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: 'pdf_imports_confirmed_by_fkey';
+            columns: ['confirmed_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'pdf_imports_location_fkey';
             columns: ['business_id', 'location_id'];
@@ -563,6 +775,106 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      push_deliveries: {
+        Row: {
+          created_at: string;
+          device_id: string | null;
+          error: string | null;
+          id: number;
+          notification_id: string;
+          receipt_checked_at: string | null;
+          receipt_error: string | null;
+          sent_at: string | null;
+          status: string;
+          ticket_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          device_id?: string | null;
+          error?: string | null;
+          id?: never;
+          notification_id: string;
+          receipt_checked_at?: string | null;
+          receipt_error?: string | null;
+          sent_at?: string | null;
+          status?: string;
+          ticket_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          device_id?: string | null;
+          error?: string | null;
+          id?: never;
+          notification_id?: string;
+          receipt_checked_at?: string | null;
+          receipt_error?: string | null;
+          sent_at?: string | null;
+          status?: string;
+          ticket_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'push_deliveries_device_id_fkey';
+            columns: ['device_id'];
+            isOneToOne: false;
+            referencedRelation: 'push_devices';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'push_deliveries_notification_id_fkey';
+            columns: ['notification_id'];
+            isOneToOne: false;
+            referencedRelation: 'notifications';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      push_devices: {
+        Row: {
+          app_version: string | null;
+          created_at: string;
+          expo_push_token: string;
+          id: string;
+          installation_id: string;
+          last_registered_at: string;
+          platform: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          app_version?: string | null;
+          created_at?: string;
+          expo_push_token: string;
+          id?: string;
+          installation_id: string;
+          last_registered_at?: string;
+          platform: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          app_version?: string | null;
+          created_at?: string;
+          expo_push_token?: string;
+          id?: string;
+          installation_id?: string;
+          last_registered_at?: string;
+          platform?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'push_devices_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       schedules: {
         Row: {
@@ -759,6 +1071,18 @@ export type Database = {
     };
     Functions: {
       accept_invitation: { Args: { p_token: string }; Returns: string };
+      claim_push_batch: {
+        Args: { p_limit?: number };
+        Returns: {
+          delivery_id: number;
+          expo_push_token: string;
+          locale: string;
+          notification_id: string;
+          notification_type: Database['public']['Enums']['notification_type'];
+        }[];
+      };
+      complete_push_batch: { Args: { p_results: Json }; Returns: undefined };
+      confirm_pdf_import: { Args: { p_import_id: string }; Returns: Json };
       create_business: {
         Args: {
           p_city: string;
@@ -784,6 +1108,7 @@ export type Database = {
           token: string;
         }[];
       };
+      enqueue_shift_reminders: { Args: { p_now?: string }; Returns: number };
       get_invitation: {
         Args: { p_token: string };
         Returns: {
@@ -794,7 +1119,24 @@ export type Database = {
           role: Database['public']['Enums']['membership_role'];
         }[];
       };
+      pending_push_receipts: {
+        Args: { p_limit?: number };
+        Returns: {
+          ticket_id: string;
+        }[];
+      };
+      prune_push_data: { Args: Record<PropertyKey, never>; Returns: undefined };
       publish_schedule: { Args: { p_schedule_id: string }; Returns: string };
+      record_push_receipts: { Args: { p_results: Json }; Returns: undefined };
+      register_push_device: {
+        Args: {
+          p_app_version?: string;
+          p_expo_push_token: string;
+          p_installation_id: string;
+          p_platform: string;
+        };
+        Returns: undefined;
+      };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
       save_shift: {
         Args: {
@@ -809,6 +1151,7 @@ export type Database = {
         };
         Returns: string;
       };
+      unregister_push_device: { Args: { p_installation_id: string }; Returns: undefined };
     };
     Enums: {
       business_industry:
@@ -821,6 +1164,7 @@ export type Database = {
         | 'services'
         | 'other';
       employment_type: 'full_time' | 'part_time' | 'marginal' | 'apprentice' | 'other';
+      import_row_status: 'pending' | 'approved' | 'rejected' | 'imported';
       invitation_status: 'pending' | 'accepted' | 'revoked';
       membership_role: 'owner' | 'manager' | 'employee';
       membership_status: 'active' | 'inactive';
@@ -830,7 +1174,9 @@ export type Database = {
         | 'invitation'
         | 'import_completed'
         | 'import_failed'
-        | 'general';
+        | 'general'
+        | 'shift_cancelled'
+        | 'shift_reminder';
       pdf_import_status: 'uploaded' | 'processing' | 'needs_review' | 'completed' | 'failed';
       schedule_status: 'draft' | 'published' | 'archived';
       shift_status: 'scheduled' | 'cancelled';
@@ -956,6 +1302,7 @@ export const Constants = {
         'other',
       ],
       employment_type: ['full_time', 'part_time', 'marginal', 'apprentice', 'other'],
+      import_row_status: ['pending', 'approved', 'rejected', 'imported'],
       invitation_status: ['pending', 'accepted', 'revoked'],
       membership_role: ['owner', 'manager', 'employee'],
       membership_status: ['active', 'inactive'],
@@ -966,6 +1313,8 @@ export const Constants = {
         'import_completed',
         'import_failed',
         'general',
+        'shift_cancelled',
+        'shift_reminder',
       ],
       pdf_import_status: ['uploaded', 'processing', 'needs_review', 'completed', 'failed'],
       schedule_status: ['draft', 'published', 'archived'],

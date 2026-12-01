@@ -10,7 +10,7 @@ with x as (
 )
 select tests.put('sched_a1_next', id) from x;
 
-select plan(25);
+select plan(26);
 
 select tests.login_as('manager_a1');
 
@@ -52,8 +52,15 @@ select throws_ok(
   $$select public.save_shift(
       null, tests.id('sched_a1_next'), tests.id('m_employee_a1b'), null,
       '2026-12-16 07:00Z', '2026-12-16 15:00Z', null,
-      '[{"starts_at":"2026-12-16 16:00Z","ends_at":"2026-12-16 16:30Z"}]')$$,
+      '[{"starts_at":"2026-12-16 16:00Z","ends_at":"2026-12-16 16:30Z","is_paid":false}]')$$,
   '23514', null, 'a break outside the shift rejects the whole save'
+);
+select throws_ok(
+  $$select public.save_shift(
+      null, tests.id('sched_a1_next'), tests.id('m_employee_a1b'), null,
+      '2026-12-16 07:00Z', '2026-12-16 15:00Z', null,
+      '[{"starts_at":"2026-12-16 11:00Z","ends_at":"2026-12-16 11:30Z"}]')$$,
+  '22023', null, 'a break without is_paid is rejected (never assumed unpaid)'
 );
 select is(
   (select count(*)::int from public.shifts
@@ -185,7 +192,7 @@ select tests.logout();
 select results_eq(
   $$select data ->> 'change', data -> 'old' ->> 'ends_at', data -> 'new' ->> 'ends_at'
     from public.notifications
-    where type = 'shift_updated' and data ->> 'shift_id' = current_setting('tests.shift')
+    where type in ('shift_updated', 'shift_cancelled') and data ->> 'shift_id' = current_setting('tests.shift')
     order by data ->> 'change' desc$$,
   $$values ('updated', '2026-12-14T10:00:00+00:00', '2026-12-14T12:00:00+00:00'),
            ('cancelled', '2026-12-14T12:00:00+00:00', '2026-12-14T12:00:00+00:00')$$,

@@ -2,6 +2,7 @@ import type { RosterDepartment, RosterMember } from '@/features/scheduling/domai
 import type { AppSupabaseClient } from '@/shared/lib/supabase';
 import type { DateKey } from '@/shared/utils/datetime';
 
+import type { NotificationRecord } from '../domain/scheduleChanges';
 import type { Schedule, Shift, ShiftBreak } from '../domain/types';
 
 /**
@@ -309,4 +310,44 @@ export async function saveMemberAssignment(
     default_position_id: input.defaultPositionId,
   });
   if (error) throw error;
+}
+
+/** One shift by id, or null if it does not exist or is not visible to the caller (RLS). */
+export async function fetchShiftById(
+  client: AppSupabaseClient,
+  shiftId: string,
+): Promise<Shift | null> {
+  const { data, error } = await client
+    .from('shifts')
+    .select(SHIFT_COLUMNS)
+    .eq('id', shiftId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? mapShift(data as unknown as ShiftRow) : null;
+}
+
+/**
+ * The caller's latest schedule notifications (RLS: recipients only see their own).
+ * Interpreted by `toScheduleChanges` in the domain layer.
+ */
+export async function fetchScheduleNotifications(
+  client: AppSupabaseClient,
+  businessId: string,
+  limit = 20,
+): Promise<NotificationRecord[]> {
+  const { data, error } = await client
+    .from('notifications')
+    .select('id, type, created_at, read_at, data')
+    .eq('business_id', businessId)
+    .in('type', ['shift_updated', 'shift_cancelled', 'schedule_published'])
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []).map((n) => ({
+    id: n.id,
+    type: n.type,
+    createdAt: n.created_at,
+    readAt: n.read_at,
+    data: n.data,
+  }));
 }

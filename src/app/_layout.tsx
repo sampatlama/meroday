@@ -8,6 +8,7 @@ import { useAppAccess } from '@/features/auth/hooks/useAppAccess';
 import { initializeAuth } from '@/features/auth/store/sessionStore';
 import { useActiveBusinessStore } from '@/features/businesses/store/activeBusinessStore';
 import { usePendingInviteStore } from '@/features/invitations/store/pendingInviteStore';
+import { usePushNotificationsBridge } from '@/features/notifications';
 import { ErrorState, Screen } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
 import { createQueryClient } from '@/shared/lib/queryClient';
@@ -44,6 +45,8 @@ export default function RootLayout() {
 function RootNavigator() {
   const { t } = useTranslation();
   const access = useAppAccess();
+  // Push registration for the signed-in user, token rotation and notification taps.
+  usePushNotificationsBridge();
 
   if (access.kind === 'config') {
     return (
@@ -89,10 +92,21 @@ function RootNavigator() {
         />
         <Stack.Screen name="locations" options={modalHeader(t('locations.title'))} />
         <Stack.Screen name="catalog" options={modalHeader(t('catalog.title'))} />
+        <Stack.Screen name="pdf-import/index" options={modalHeader(t('pdfImport.title'))} />
+        <Stack.Screen name="pdf-import/[id]" options={modalHeader(t('pdfImport.reviewTitle'))} />
+      </Stack.Protected>
+
+      <Stack.Protected guard={manager || employee}>
+        <Stack.Screen
+          name="notification-settings"
+          options={modalHeader(t('notifications.title'))}
+        />
       </Stack.Protected>
 
       <Stack.Protected guard={employee}>
         <Stack.Screen name="employee" />
+        <Stack.Screen name="shift/[id]" options={modalHeader(t('shiftDetail.title'))} />
+        <Stack.Screen name="calendar-sync" options={modalHeader(t('calendarSync.title'))} />
       </Stack.Protected>
 
       {/* Reachable in any state: opened from links. */}

@@ -133,16 +133,31 @@ export function ProfileView() {
       <Card padding="lg" style={styles.groupCard}>
         <ListItem
           title={t('profile.notifications')}
-          subtitle={t('common.comingSoon')}
-          leading={<Icon name="notifications-outline" size={22} color={colors.textMuted} />}
-          disabled
+          subtitle={t('profile.notificationsHint')}
+          leading={<Icon name="notifications-outline" size={22} />}
+          onPress={() => router.push('/notification-settings')}
           divider
+          testID="profile-notifications"
         />
         <ListItem
           title={t('profile.calendarExport')}
-          subtitle={t('common.comingSoon')}
-          leading={<Icon name="calendar-outline" size={22} color={colors.textMuted} />}
-          disabled
+          subtitle={
+            membership?.role === 'employee'
+              ? t('profile.calendarExportHint')
+              : t('common.comingSoon')
+          }
+          leading={
+            <Icon
+              name="calendar-outline"
+              size={22}
+              color={membership?.role === 'employee' ? undefined : colors.textMuted}
+            />
+          }
+          onPress={
+            membership?.role === 'employee' ? () => router.push('/calendar-sync') : undefined
+          }
+          disabled={membership?.role !== 'employee'}
+          testID="profile-calendar-export"
         />
       </Card>
 

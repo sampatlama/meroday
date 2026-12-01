@@ -144,6 +144,22 @@ describe('role-based navigation', () => {
     expect(router.getPathname()).toBe('/employee/home');
   });
 
+  it('employee can open shift details and the calendar export; managers cannot', async () => {
+    mockAccess = ready('employee');
+    let router = await renderRouter(APP_DIR, { initialUrl: '/shift/s1' });
+    expect(router.getPathname()).toBe('/shift/s1');
+    expect(screen.getByTestId('screen-shift-detail')).toBeOnTheScreen();
+
+    router = await renderRouter(APP_DIR, { initialUrl: '/employee/shifts' });
+    await fireEvent.press(screen.getByTestId('open-calendar-sync'));
+    expect(router.getPathname()).toBe('/calendar-sync');
+    expect(screen.getByTestId('screen-calendar-sync')).toBeOnTheScreen();
+
+    mockAccess = ready('manager');
+    router = await renderRouter(APP_DIR, { initialUrl: '/calendar-sync' });
+    expect(router.getPathname()).toBe('/manager/dashboard');
+  });
+
   it('manager can open the invite screen from the team tab', async () => {
     mockAccess = ready('manager');
     const router = await renderRouter(APP_DIR, { initialUrl: '/manager/employees' });

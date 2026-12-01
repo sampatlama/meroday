@@ -57,6 +57,10 @@ Only **active** memberships grant anything. A deactivated member loses access im
 | shift_breaks write                                             |                                           ✅ ²                                           |                 ✅ in scope ²                 |                         —                         |             —             |
 | **pdf_imports** read/create/delete                             |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
 | pdf_imports update                                             |                                 🔸 `schedule_id` only ³                                  |            🔸 `schedule_id` only ³            |                         —                         |             —             |
+| pdf_imports delete                                             |                                  🔸 not when completed                                   |        🔸 in scope, not when completed        |                         —                         |             —             |
+| **pdf_import_rows** read                                       |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
+| pdf_import_rows update                                         |                        🔸 employee, date, times, break, status ⁴                         |                 🔸 in scope ⁴                 |                         —                         |             —             |
+| confirm import (`confirm_pdf_import`)                          |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
 | **roster-imports bucket** read/upload/delete                   |                                            ✅                                            |            ✅ own location folders            |                         —                         |             —             |
 | **notifications** read                                         |                                          🔸 own                                          |                    🔸 own                     |                      🔸 own                       |             —             |
 | notifications update                                           |                                  🔸 own `read_at` only                                   |               🔸 own `read_at`                |                 🔸 own `read_at`                  |             —             |
@@ -65,7 +69,8 @@ Only **active** memberships grant anything. A deactivated member loses access im
 
 ¹ Owners can't change their own role, and the last active owner can't be demoted or deactivated.
 ² Not in archived schedules.
-³ Processing status and results are written only by the backend worker (service role).
+³ Processing status and results are written only by the `process-pdf-import` Edge Function (service role).
+⁴ Rows are inserted only by the Edge Function; `imported` is set only by `confirm_pdf_import`, and imported rows are frozen.
 
 ## Column-level protection
 
@@ -129,6 +134,14 @@ Malformed names and `..` are rejected. No update policy exists, so files are imm
 The service-role key bypasses RLS and must **only** be used by trusted backend code (Supabase
 Edge Functions, CI, migrations). It must never appear in the mobile app, `EXPO_PUBLIC_*`
 variables, the repository, or logs. The app uses only the anon/publishable key.
+
+Edge Functions that use it (`process-pdf-import`, `pdf-retention`, `send-push`) first authorize the request:
+`process-pdf-import` reads the import with the **caller's** JWT so RLS decides access;
+`pdf-retention` requires a shared secret (`PDF_RETENTION_SECRET`), `send-push` requires
+`PUSH_DISPATCH_SECRET`. Push tokens (`push_devices`) and delivery records are readable only by the
+service role; users manage their own installation through `register_push_device` /
+`unregister_push_device` and their own `notification_preferences` row. OCR credentials are Edge
+Function secrets as well.
 
 ## Checklist for new tables
 

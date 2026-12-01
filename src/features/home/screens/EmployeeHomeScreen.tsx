@@ -1,14 +1,30 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { firstNameOf, useMyProfile } from '@/features/auth/hooks/useMyProfile';
-import { shiftDateKey, ShiftCard, totalPlannedMinutes } from '@/features/scheduling';
-import { useShiftLabels, useShiftsBetween } from '@/features/scheduling/hooks/useShifts';
+import { CalendarAttentionNotice } from '@/features/calendar';
+import { NotificationPermissionCard } from '@/features/notifications';
+import {
+  buildAgenda,
+  ScheduleChangeList,
+  shiftDateKey,
+  ShiftCard,
+  shiftPhase,
+  shiftsStartingBetween,
+  summarizePlanned,
+  useScheduleChanges,
+  useShiftLabels,
+  useShiftsBetween,
+  type Shift,
+} from '@/features/scheduling';
 import {
   AppText,
+  Button,
   Card,
   EmptyState,
   ErrorState,
+  Notice,
   Screen,
   ScreenHeader,
   Section,
@@ -21,7 +37,11 @@ import { errorKey } from '@/shared/lib/errors';
 import { spacing } from '@/shared/theme';
 import {
   addDays,
+  addMonths,
   formatLongDate,
+  maxDateKey,
+  minDateKey,
+  startOfMonth,
   startOfWeek,
   todayKey,
   type DateKey,
@@ -29,24 +49,33 @@ import {
 import { formatMinutesAsHours } from '@/shared/utils/duration';
 import { greetingPeriod } from '@/shared/utils/greeting';
 
+const UPCOMING_LIMIT = 4;
+
 export function EmployeeHomeScreen() {
   const { t, locale } = useTranslation();
   // Captured once per mount; a live clock is not needed here.
-  const [now] = useState(() => Date.now());
-  const today = todayKey(new Date(now));
+  const [now] = useState(() => new Date());
+  const today = todayKey(now);
   const weekStart = startOfWeek(today);
+  const monthStart = startOfMonth(today);
   const profile = useMyProfile();
   const firstName = firstNameOf(profile.data?.fullName, profile.data?.email);
   const labels = useShiftLabels();
+  const changes = useScheduleChanges(5);
 
-  // This week and next: the server returns only the employee's published shifts.
-  const shifts = useShiftsBetween(weekStart, addDays(weekStart, 14), { ownOnly: true });
-  const active = (shifts.data ?? []).filter((s) => s.status !== 'cancelled');
-  const thisWeek = active.filter((s) => shiftDateKey(s) < addDays(weekStart, 7));
-  const upcoming = active
-    .filter((s) => Date.parse(s.endsAt) > now)
-    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-  const [nextShift, ...later] = upcoming;
+  // From the earlier of week/month start (and yesterday, for night shifts still running)
+  // to four weeks ahead. The server only returns the employee's published shifts.
+  const from = minDateKey(weekStart, monthStart, addDays(today, -1));
+  const to = maxDateKey(addDays(today, 28), addMonths(monthStart, 1));
+  const shifts = useShiftsBetween(from, to, { ownOnly: true });
+
+  // Memoized by the React Compiler.
+  const all = shifts.data ?? [];
+  const agenda = buildAgenda(all, now);
+  const view = {
+    week: summarizePlanned(shiftsStartingBetween(all, weekStart, addDays(weekStart, 7))),
+    month: summarizePlanned(shiftsStartingBetween(all, monthStart, addMonths(monthStart, 1))),
+  };
 
   const dayLabel = (key: DateKey) =>
     key === today
@@ -55,14 +84,25 @@ export function EmployeeHomeScreen() {
         ? t('common.tomorrow')
         : formatLongDate(key, locale);
 
-  const card = (shift: (typeof upcoming)[number], emphasis = false) => (
+  const open = (shift: Shift) => router.push({ pathname: '/shift/[id]', params: { id: shift.id } });
+  const card = (shift: Shift, emphasis = false) => (
     <ShiftCard
+      testID={`home-shift-${shift.id}`}
       shift={shift}
       emphasis={emphasis}
       positionName={labels.position(shift.positionId)}
       locationName={labels.location(shift.locationId)}
+      onPress={() => open(shift)}
+      trailingBadge={shiftPhase(shift, now) === 'ongoing' ? t('employeeHome.ongoing') : undefined}
     />
   );
+  const hours = (minutes: number) => t('common.hours', { value: formatMinutesAsHours(minutes) });
+  // Today's shifts are shown in their own section, so do not repeat them below.
+  const todayIds = new Set(agenda.today.map((s) => s.id));
+  const [next = null, ...rest] = [agenda.next, ...agenda.later].filter(
+    (s): s is Shift => s !== null && !todayIds.has(s.id),
+  );
+  const later = rest.slice(0, UPCOMING_LIMIT);
 
   return (
     <Screen testID="screen-employee-home">
@@ -71,19 +111,32 @@ export function EmployeeHomeScreen() {
         title={t(`greeting.${greetingPeriod()}`, { name: firstName })}
       />
 
+      <CalendarAttentionNotice />
+      <NotificationPermissionCard />
+
       {shifts.isPending ? (
         <SkeletonCard />
       ) : shifts.isError ? (
         <ErrorState message={t(errorKey(shifts.error))} onRetry={() => shifts.refetch()} />
       ) : (
         <>
+          <Section title={t('employeeHome.todayTitle')}>
+            {agenda.today.length > 0 ? (
+              agenda.today.map((shift) => <View key={shift.id}>{card(shift, true)}</View>)
+            ) : (
+              <Card variant="tonal" testID="home-day-off">
+                <AppText>{t('employeeHome.dayOff')}</AppText>
+              </Card>
+            )}
+          </Section>
+
           <Section title={t('employeeHome.nextShift')}>
-            {nextShift ? (
+            {next ? (
               <View style={styles.group}>
                 <AppText variant="label" tone="accent">
-                  {dayLabel(shiftDateKey(nextShift))}
+                  {dayLabel(shiftDateKey(next))}
                 </AppText>
-                {card(nextShift, true)}
+                {card(next, agenda.today.length === 0)}
               </View>
             ) : (
               <Card>
@@ -100,20 +153,23 @@ export function EmployeeHomeScreen() {
             <StatTile
               icon="time-outline"
               label={t('employeeHome.weekHours')}
-              value={t('common.hours', {
-                value: formatMinutesAsHours(totalPlannedMinutes(thisWeek)),
-              })}
+              value={hours(view.week.plannedMinutes)}
+              testID="home-week-hours"
             />
             <StatTile
               icon="calendar-outline"
-              label={t('employeeStatistics.shiftsThisWeek')}
-              value={String(thisWeek.length)}
+              label={t('employeeHome.monthHours')}
+              value={hours(view.month.plannedMinutes)}
+              testID="home-month-hours"
             />
           </StatGrid>
+          <AppText variant="caption" tone="secondary">
+            {t('employeeHome.plannedNote')}
+          </AppText>
 
           {later.length > 0 ? (
             <Section title={t('employeeHome.upcoming')}>
-              {later.slice(0, 3).map((shift) => (
+              {later.map((shift) => (
                 <View key={shift.id} style={styles.group}>
                   <AppText variant="label" tone="secondary">
                     {dayLabel(shiftDateKey(shift))}
@@ -121,10 +177,33 @@ export function EmployeeHomeScreen() {
                   {card(shift)}
                 </View>
               ))}
+              <Button
+                label={t('employeeHome.seeAll')}
+                variant="ghost"
+                icon="calendar-outline"
+                onPress={() => router.push('/employee/shifts')}
+              />
             </Section>
           ) : null}
         </>
       )}
+
+      <Section title={t('employeeHome.recentChanges')}>
+        {changes.isPending ? (
+          <SkeletonCard />
+        ) : changes.isError ? (
+          <Notice tone="danger" message={t(errorKey(changes.error))} />
+        ) : changes.data && changes.data.length > 0 ? (
+          <ScheduleChangeList
+            changes={changes.data}
+            onOpenShift={(id) => router.push({ pathname: '/shift/[id]', params: { id } })}
+          />
+        ) : (
+          <Card variant="outlined">
+            <AppText tone="secondary">{t('employeeHome.noChanges')}</AppText>
+          </Card>
+        )}
+      </Section>
     </Screen>
   );
 }

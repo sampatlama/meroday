@@ -9,7 +9,11 @@ and a report of completed work and open issues.
 | 2   | Design system and role-based navigation (mock data only)                  | Done    |
 | 3   | Database schema, RLS, storage and security tests                          | Done    |
 | 4   | Authentication, onboarding, invitations, role-based navigation            | Done    |
-| 5   | _Next milestone to be defined_                                            | Pending |
+| 5   | Manager scheduling                                                        | Done    |
+| 6   | PDF schedule import                                                       | Done    |
+| 7   | Employee experience and calendar export                                   | Done    |
+| 8   | Push notifications and planned working-hour statistics                    | Done    |
+| 9   | _Next milestone to be defined_                                            | Pending |
 
 ## Milestone 1 notes
 
@@ -42,3 +46,47 @@ and a report of completed work and open issues.
 - The dev preview-role switcher was removed (replaced by real roles).
 - Schedule, shift and statistics screens still show sample data.
 - See [AUTHENTICATION.md](AUTHENTICATION.md) and [ADR 0004](decisions/0004-authentication.md).
+
+## Milestone 5 notes
+
+- Weekly schedule editor with departments, positions, open (unassigned) shifts, multiple breaks
+  and overnight shifts; `save_shift` saves a shift and its breaks atomically.
+- `publish_schedule` validates on the server and notifies employees; later changes to published
+  shifts notify the affected employees. Shifts in published schedules are cancelled, not deleted.
+- Clock-in/out is intentionally not implemented.
+
+## Milestone 6 notes
+
+- PDF roster import: upload, server-side extraction (unpdf/pdf.js, OCR fallback via Google
+  Vision EU), name matching, review of every row, atomic confirmation into **draft** shifts.
+- Duplicate files (SHA-256) and duplicate shifts are detected; unmatched names block
+  confirmation until decided; original PDFs are kept until the retention date.
+- See [PDF_IMPORT.md](PDF_IMPORT.md) and [ADR 0005](decisions/0005-pdf-import.md).
+
+## Milestone 7 notes
+
+- Employee home: today's shift(s) incl. running night shifts, next shift, upcoming shifts,
+  planned hours this week/month, recent schedule changes (from the notification inbox).
+- My shifts: week strip and month calendar; shift detail with workplace, position, times,
+  breaks, planned working time, notes, overnight and DST hints.
+- Statistics: planned hours this week/month, shift count, average per shift, previous weeks and
+  months, all labelled as **planned** hours. No payroll calculation.
+- Calendar export with Expo Calendar (native builds only). See [CALENDAR.md](CALENDAR.md) and
+  [ADR 0006](decisions/0006-calendar-export.md).
+- Europe/Vienna tests cover overnight shifts, both 2026 DST transitions, month/week attribution
+  and device-timezone independence (suites pass under `TZ=America/New_York`, `Asia/Kathmandu`,
+  `Pacific/Auckland`).
+
+## Milestone 8 notes
+
+- Push notifications (Expo) for published schedules, changed and cancelled shifts, upcoming-shift
+  reminders and invitations, delivered by the `send-push` Edge Function from the inbox table.
+- Generic payloads without employee data; tokens readable only by the service role; one row per
+  installation; multiple devices; invalid tokens removed via tickets/receipts; per-device dedupe;
+  server-side preferences (global, per type, reminder lead time).
+- Planned working-time module: elapsed vs. paid time, paid/unpaid breaks (never assumed unpaid),
+  overnight and DST handling, daily/weekly/monthly totals. New statistics dashboard.
+- `save_shift` now rejects breaks without `is_paid`.
+- Not done: the scheduled invocation of `send-push` (needs project URL + secret, see
+  NOTIFICATIONS.md), EAS project id and push credentials.
+- See [NOTIFICATIONS.md](NOTIFICATIONS.md) and [ADR 0007](decisions/0007-push-notifications.md).

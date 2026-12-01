@@ -23,9 +23,12 @@
     "db:lint": "supabase db lint && supabase db advisors --fail-on warn",
     "db:validate": "npm run db:reset && npm run db:lint && npm run db:test",
     "db:types": "supabase gen types typescript --local --schema public > src/shared/lib/database.types.ts && prettier --write src/shared/lib/database.types.ts",
-    "db:start:full": "supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta",
+    "db:start:full": "supabase start -x realtime,imgproxy,studio,logflare,vector,supavisor,postgres-meta",
     "env:local": "node scripts/write-local-env.mjs",
-    "test:integration": "jest -c jest.integration.config.js"
+    "test:integration": "jest -c jest.integration.config.js",
+    "functions:check": "cd supabase/functions && deno check --config process-pdf-import/deno.json process-pdf-import/index.ts && deno check --config pdf-retention/deno.json pdf-retention/index.ts && deno check --config send-push/deno.json send-push/index.ts",
+    "fixtures:pdf": "node scripts/generate-pdf-fixtures.mjs",
+    "test:pdf": "cd supabase/functions && deno test --config process-pdf-import/deno.json --allow-read _shared/roster/deno-tests/pdf-fixtures.deno.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -33,10 +36,15 @@
     "@tanstack/react-query": "^5.108.4",
     "expo": "~58.1.0",
     "expo-asset": "~58.0.21",
+    "expo-calendar": "~58.0.8",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
+    "expo-device": "~58.0.5",
+    "expo-document-picker": "~58.0.5",
     "expo-font": "~58.0.12",
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
+    "expo-notifications": "~58.1.10",
     "expo-router": "~58.0.33",
     "expo-secure-store": "~58.0.3",
     "expo-status-bar": "~58.0.5",
@@ -53,6 +61,7 @@
   "devDependencies": {
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "30.0.0",
+    "@types/pdfkit": "^0.17.7",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
@@ -60,15 +69,10 @@
     "eslint-plugin-prettier": "^5.5.7",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
+    "pdfkit": "^0.21.0",
     "prettier": "^3.10.1",
     "supabase": "^3.4.0",
-    "typescript": "~6.0.3"
-  },
-  "jest": {
-    "preset": "jest-expo",
-    "testPathIgnorePatterns": [
-      "/node_modules/",
-      "<rootDir>/tests/integration/"
-    ]
+    "typescript": "~6.0.3",
+    "unpdf": "^2.2.3"
   }
 }

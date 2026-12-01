@@ -1,0 +1,7 @@
+{
+  "imports": {
+    "unpdf": "npm:unpdf@2.2.3",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.119.2",
+    "unpdf/pdfjs": "npm:unpdf@2.2.3/pdfjs"
+  }
+}

@@ -40,22 +40,26 @@ erDiagram
   shifts ||--o{ shift_breaks : has
   locations ||--o{ pdf_imports : receives
   schedules |o--o{ pdf_imports : "imported into"
-  memberships ||--o{ notifications : receives
+  profiles ||--o{ notifications : receives
+  profiles ||--o{ push_devices : registers
+  profiles ||--o| notification_preferences : configures
+  notifications ||--o{ push_deliveries : "sent as"
+  push_devices |o--o{ push_deliveries : "delivered to"
   businesses ||--o{ audit_logs : "logged (no FK)"
 ```
 
 ## Enum types
 
-| Type                | Values                                                                                              |
-| ------------------- | --------------------------------------------------------------------------------------------------- |
-| `membership_role`   | `owner`, `manager`, `employee`                                                                      |
-| `membership_status` | `active`, `inactive`                                                                                |
-| `invitation_status` | `pending`, `accepted`, `revoked` (expiry is derived from `expires_at`)                              |
-| `employment_type`   | `full_time`, `part_time`, `marginal` (geringfügig), `apprentice`, `other`                           |
-| `schedule_status`   | `draft`, `published`, `archived`                                                                    |
-| `shift_status`      | `scheduled`, `cancelled`                                                                            |
-| `pdf_import_status` | `uploaded`, `processing`, `needs_review`, `completed`, `failed`                                     |
-| `notification_type` | `schedule_published`, `shift_updated`, `invitation`, `import_completed`, `import_failed`, `general` |
+| Type                | Values                                                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `membership_role`   | `owner`, `manager`, `employee`                                                                                                           |
+| `membership_status` | `active`, `inactive`                                                                                                                     |
+| `invitation_status` | `pending`, `accepted`, `revoked` (expiry is derived from `expires_at`)                                                                   |
+| `employment_type`   | `full_time`, `part_time`, `marginal` (geringfügig), `apprentice`, `other`                                                                |
+| `schedule_status`   | `draft`, `published`, `archived`                                                                                                         |
+| `shift_status`      | `scheduled`, `cancelled`                                                                                                                 |
+| `pdf_import_status` | `uploaded`, `processing`, `needs_review`, `completed`, `failed`                                                                          |
+| `notification_type` | `schedule_published`, `shift_updated`, `shift_cancelled`, `shift_reminder`, `invitation`, `import_completed`, `import_failed`, `general` |
 
 ## Tables
 
@@ -216,21 +220,58 @@ Breaks within one shift can't overlap. A shift can't be shortened in a way that 
 | `created_at`                           | timestamptz       | Upload timestamp                                         |
 | `imported_at`                          | timestamptz       | Required when `completed`                                |
 
-Processing fields (`status`, `extraction_*`, `error_details`, `imported_at`) are written by the
-backend import worker with the service role, never by the app.
+| `file_sha256`, `page_count` | text, int | Set by the server; duplicate detection |
+| `week_start`, `confidence` | date, numeric | Detected week (Monday) and mean extraction confidence |
+| `processed_at`, `confirmed_by` | timestamptz, uuid | Processing time; who confirmed |
+| `retain_until`, `file_deleted_at` | timestamptz | Set by trigger from `businesses.pdf_retention_days` |
+
+Processing fields (`status`, `extraction_*`, `error_details`, `file_sha256`, …) are written by
+the `process-pdf-import` Edge Function with the service role, never by the app. A partial unique
+index allows one active import (processing, needs_review, completed) per file per location.
+Completed imports can't be deleted. See [PDF_IMPORT.md](PDF_IMPORT.md).
+
+### pdf_import_rows
+
+One extracted shift per row, reviewed before anything is created.
+
+| Column                                      | Type              | Notes                                                               |
+| ------------------------------------------- | ----------------- | ------------------------------------------------------------------- |
+| `import_id`, `business_id`, `location_id`   | uuid              | `(import_id, business_id, location_id)` → pdf_imports (cascade)     |
+| `row_index`, `page`, `source_text`          | int, int, text    | Unique per import; the raw text the row came from                   |
+| `extracted_name`, `matched_membership_id`   | text, uuid        | Same-business membership FK; null = unmatched                       |
+| `match_candidates`                          | jsonb             | `[{membershipId, name, score}]`                                     |
+| `shift_date`, `start_time`, `end_time`      | date, time        | Local times; end ≤ start = overnight                                |
+| `break_minutes`, `break_start`, `break_end` | int, time         | Break info if printed                                               |
+| `confidence`                                | numeric(4,3)      | 0–1                                                                 |
+| `review_status`                             | import_row_status | `pending` → `approved`/`rejected` → `imported` (only by confirming) |
+| `validation_errors`                         | jsonb             | `[{code, severity}]`; blocking codes recomputed by trigger          |
+| `created_shift_id`, `edited_at/by`          | uuid, …           | Shift created at confirmation; last reviewer (from the session)     |
 
 ### notifications
 
-| Column                        | Type              | Notes                                                             |
-| ----------------------------- | ----------------- | ----------------------------------------------------------------- |
-| `business_id`, `recipient_id` | uuid              | `(business_id, recipient_id)` → memberships(business_id, user_id) |
-| `type`                        | notification_type |                                                                   |
-| `title`, `body`               | text              | Written in the recipient's `preferred_locale`                     |
-| `data`                        | jsonb             | e.g. `{schedule_id, location_id, week_start}`                     |
-| `read_at`                     | timestamptz       | The only field recipients can change                              |
+| Column                           | Type              | Notes                                                                                  |
+| -------------------------------- | ----------------- | -------------------------------------------------------------------------------------- |
+| `business_id`, `recipient_id`    | uuid              | → businesses, → profiles; recipient must be a member (trigger) except for `invitation` |
+| `type`                           | notification_type |                                                                                        |
+| `title`, `body`                  | text              | Written in the recipient's `preferred_locale`                                          |
+| `data`                           | jsonb             | e.g. `{schedule_id, location_id, week_start}`                                          |
+| `read_at`                        | timestamptz       | The only field recipients can change                                                   |
+| `push_status`, `push_claimed_at` | text, timestamptz | `pending` → `sending` → `sent` / `skipped` / `failed` (service role only)              |
+| `dedupe_key`                     | text              | Unique per recipient when set (e.g. one reminder per shift start)                      |
+| `seq`                            | bigint identity   | Strict creation order (collapsing quick successive shift edits)                        |
 
 Publishing a schedule inserts one `schedule_published` notification for each employee with a
-scheduled shift in it. Push delivery (Expo Notifications) will read from this table later.
+scheduled shift in it; changes to published shifts insert `shift_updated` / `shift_cancelled`.
+Rows that existed before push delivery were marked `skipped`. Push delivery: see
+[NOTIFICATIONS.md](NOTIFICATIONS.md).
+
+### push_devices, notification_preferences, push_deliveries
+
+| Table                      | Purpose                                                                                                        | Client access                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `push_devices`             | One row per app installation: `installation_id` (unique), `expo_push_token` (unique, format-checked), platform | none (only `register/unregister_push_device`) |
+| `notification_preferences` | Optional row per user: global switch, one switch per type, `reminder_minutes_before` (15–1440, fixed options)  | own row: select, insert, update               |
+| `push_deliveries`          | One row per notification and device (`unique`), Expo ticket, receipt, error                                    | none                                          |
 
 ### audit_logs
 
@@ -251,6 +292,16 @@ foreign key**, so history survives deletes. The table is append-only for clients
 | `create_invitation(business_id, email, role, location_id) → (invitation_id, token, expires_at)`                                            | Returns the raw token **once**; only its hash is stored                                 |
 | `accept_invitation(token) → membership_id`                                                                                                 | Requires the token **and** a confirmed account email equal to the invited email         |
 | `revoke_invitation(invitation_id)`                                                                                                         | Revokes a pending invitation                                                            |
+| `save_shift(shift_id, schedule_id, membership_id, position_id, starts_at, ends_at, notes, breaks) → uuid`                                  | Creates/updates a shift and replaces its breaks atomically (null employee = open shift) |
+| `publish_schedule(schedule_id) → timestamptz`                                                                                              | Validates a draft (active members, working time) and publishes; notifies employees      |
+| `confirm_pdf_import(import_id) → {created, duplicates, schedule_ids}`                                                                      | Turns approved import rows into **draft** shifts in one transaction; see PDF_IMPORT.md  |
+| `register_push_device(installation_id, expo_push_token, platform, app_version)` / `unregister_push_device(installation_id)`                | Store/remove this installation's push token for the caller (see NOTIFICATIONS.md)       |
+
+Service-role only (used by the `send-push` Edge Function): `enqueue_shift_reminders`,
+`claim_push_batch`, `complete_push_batch`, `pending_push_receipts`, `record_push_receipts`,
+`prune_push_data`.
+
+`save_shift` requires every break to state `is_paid` explicitly (breaks are never assumed unpaid).
 
 ### Private helpers
 
@@ -268,9 +319,15 @@ foreign key**, so history survives deletes. The table is append-only for clients
 | `memberships_guard_update`                     | Immutable keys, no self role change, keeps the last owner              |
 | `schedules_guard_write`                        | Drafts only on insert, valid status transitions, sets publish metadata |
 | `schedules_notify_published`                   | Creates notifications on publish                                       |
+| `shifts_notify_change`                         | `shift_updated` / `shift_cancelled` for changes to published shifts    |
+| `invitations_notify`                           | `invitation` notification for an existing account with that email      |
+| `notifications_guard_recipient`                | Recipient must be a member, except for invitation notices              |
 | `shifts_validate`                              | Week range in local time, active member, archived lock                 |
 | `shift_breaks_validate`, `shifts_check_breaks` | Breaks stay inside shifts; archived lock                               |
 | `pdf_imports_set_uploader`                     | `uploaded_by` from the session                                         |
+| `pdf_imports_set_retention`                    | `retain_until` from the business retention setting                     |
+| `pdf_import_rows_validate`                     | Recomputes blocking errors, records reviewer, freezes imported rows    |
+| `shifts_notify_change`                         | Notifies employees about changes to published shifts                   |
 | `*_audit`                                      | Audit log                                                              |
 | `*_set_updated_at`                             | `updated_at`                                                           |
 
@@ -283,15 +340,19 @@ with short-lived signed URLs.
 
 ## Migrations
 
-| File                                        | Contents                                                          |
-| ------------------------------------------- | ----------------------------------------------------------------- |
-| `20261130120000_foundation.sql`             | Extensions, enums, `private` schema, generic helpers              |
-| `20261130120100_core_tables.sql`            | Profiles to invitations, constraints, indexes                     |
-| `20261130120200_scheduling_tables.sql`      | Schedules to audit_logs, constraints, indexes                     |
-| `20261130120300_functions_and_triggers.sql` | Authorization helpers, triggers, RPCs                             |
-| `20261130120400_rls_policies.sql`           | Grants and RLS policies                                           |
-| `20261130120500_storage.sql`                | Private bucket and storage policies                               |
-| `20261201090000_onboarding.sql`             | Business industry/address, `create_business` v2, `get_invitation` |
+| File                                        | Contents                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------- |
+| `20261130120000_foundation.sql`             | Extensions, enums, `private` schema, generic helpers                |
+| `20261130120100_core_tables.sql`            | Profiles to invitations, constraints, indexes                       |
+| `20261130120200_scheduling_tables.sql`      | Schedules to audit_logs, constraints, indexes                       |
+| `20261130120300_functions_and_triggers.sql` | Authorization helpers, triggers, RPCs                               |
+| `20261130120400_rls_policies.sql`           | Grants and RLS policies                                             |
+| `20261130120500_storage.sql`                | Private bucket and storage policies                                 |
+| `20261201090000_onboarding.sql`             | Business industry/address, `create_business` v2, `get_invitation`   |
+| `20261202090000_scheduling.sql`             | Open shifts, `save_shift`, `publish_schedule`, change notifications |
+| `20261203090000_pdf_import.sql`             | Import rows, retention, duplicate index, `confirm_pdf_import`       |
+| `20261204090000_notification_types.sql`     | `shift_cancelled`, `shift_reminder` notification types              |
+| `20261204090100_push_notifications.sql`     | Push devices, preferences, deliveries, reminders, invitation notice |
 
 Never edit a migration that has been applied to a shared or hosted database; add a new one.
 (The files above have not been deployed anywhere yet.)
@@ -324,3 +385,4 @@ employees at different locations, and an outsider). Every test runs in a rolled-
 | `080_storage_and_imports`     | Storage folder scoping, uploads, import record integrity                    |
 | `090_notifications_and_audit` | Publish notifications (de/en), audit log contents and protection            |
 | `100_onboarding`              | Business profile via RPC, invitation preview, no self-invites               |
+| `130_push_notifications`      | Token privacy, devices/accounts, preferences, dedupe, receipts, reminders   |

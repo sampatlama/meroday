@@ -126,12 +126,20 @@ export function ManagerScheduleScreen() {
     <ScreenHeader
       title={t('managerSchedule.title')}
       actions={
-        <IconButton
-          icon="pricetags-outline"
-          accessibilityLabel={t('schedule.catalog')}
-          onPress={() => router.push('/catalog')}
-          testID="open-catalog"
-        />
+        <View style={styles.headerActions}>
+          <IconButton
+            icon="document-attach-outline"
+            accessibilityLabel={t('pdfImport.title')}
+            onPress={() => router.push('/pdf-import')}
+            testID="open-pdf-import"
+          />
+          <IconButton
+            icon="pricetags-outline"
+            accessibilityLabel={t('schedule.catalog')}
+            onPress={() => router.push('/catalog')}
+            testID="open-catalog"
+          />
+        </View>
       }
     />
   );
@@ -409,6 +417,9 @@ export function ManagerScheduleScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerActions: {
+    flexDirection: 'row',
+  },
   flex: {
     flex: 1,
   },

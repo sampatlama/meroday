@@ -11,8 +11,8 @@ select is(
 
 select is(
   (select count(*)::int from pg_tables where schemaname = 'public'),
-  14,
-  'exactly the 14 application tables exist in public'
+  18,
+  'exactly the 18 application tables exist in public'
 );
 
 select is(

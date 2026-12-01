@@ -181,3 +181,82 @@ export function formatDayMonth(key: DateKey, locale: SupportedLocale): string {
 export function dayOfMonth(key: DateKey): number {
   return parseDateKey(key).day;
 }
+
+/** First day of the month containing `key`. */
+export function startOfMonth(key: DateKey): DateKey {
+  const { year, month } = parseDateKey(key);
+  return `${year}-${pad(month)}-01`;
+}
+
+/** Adds whole months to the first day of `key`'s month (calendar arithmetic). */
+export function addMonths(key: DateKey, months: number): DateKey {
+  const { year, month } = parseDateKey(key);
+  const date = new Date(Date.UTC(year, month - 1 + months, 1));
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-01`;
+}
+
+/** Number of days in the month containing `key`. */
+export function daysInMonth(key: DateKey): number {
+  const { year, month } = parseDateKey(key);
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** All calendar days of the month containing `key`. */
+export function monthDays(key: DateKey): DateKey[] {
+  const first = startOfMonth(key);
+  return Array.from({ length: daysInMonth(first) }, (_, i) => addDays(first, i));
+}
+
+/**
+ * Days shown in a Monday-first month grid: whole weeks from the Monday on or before the
+ * 1st to the Sunday on or after the last day (28–42 days).
+ */
+export function monthGridDays(key: DateKey): DateKey[] {
+  const first = startOfMonth(key);
+  const last = addDays(first, daysInMonth(first) - 1);
+  const gridStart = startOfWeek(first);
+  const gridEnd = addDays(startOfWeek(last), 6);
+  const days: DateKey[] = [];
+  for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
+/** e.g. "Dezember 2026" / "December 2026" */
+export function formatMonthYear(key: DateKey, locale: SupportedLocale): string {
+  return formatter(locale, { month: 'long', year: 'numeric' }).format(dateKeyToNoon(key));
+}
+
+/** e.g. "01.12.2026" / "01/12/2026" */
+export function formatShortDate(key: DateKey, locale: SupportedLocale): string {
+  return formatter(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(
+    dateKeyToNoon(key),
+  );
+}
+
+/** e.g. "1. Dez., 08:30" for an instant, in Vienna time. */
+export function formatDateTime(date: Date, locale: SupportedLocale): string {
+  return formatter(locale, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date);
+}
+
+/** UTC offset of Vienna (or `timeZone`) at an instant, in minutes (e.g. 60 or 120). */
+export function zoneOffsetMinutes(date: Date, timeZone: string = APP_TIMEZONE): number {
+  const p = getZonedParts(date, timeZone);
+  const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+  return Math.round((wall - Math.floor(date.getTime() / 60_000) * 60_000) / 60_000);
+}
+
+/** The earliest of several date keys (keys sort lexically). */
+export function minDateKey(first: DateKey, ...rest: DateKey[]): DateKey {
+  return rest.reduce((min, k) => (k < min ? k : min), first);
+}
+
+/** The latest of several date keys. */
+export function maxDateKey(first: DateKey, ...rest: DateKey[]): DateKey {
+  return rest.reduce((max, k) => (k > max ? k : max), first);
+}

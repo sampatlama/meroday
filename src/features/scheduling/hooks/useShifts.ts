@@ -75,6 +75,8 @@ export function useShiftLabels() {
       location: (id: string) => places.get(id),
       person: (id: string | null) => (id ? people.get(id) : undefined),
       teamSize: (members.data ?? []).filter((m) => m.role !== 'owner').length,
+      /** Positions and locations are loaded (names are final). */
+      ready: catalog.isSuccess && locations.isSuccess,
     };
-  }, [catalog.data, locations.data, members.data]);
+  }, [catalog.data, catalog.isSuccess, locations.data, locations.isSuccess, members.data]);
 }

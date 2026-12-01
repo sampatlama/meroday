@@ -9,6 +9,8 @@
 | [AUTHENTICATION.md](AUTHENTICATION.md)                                 | Sign-up, sign-in, reset, onboarding, invitations            |
 | [DATABASE.md](DATABASE.md)                                             | Tables, constraints, functions, storage, DB tests           |
 | [PERMISSIONS.md](PERMISSIONS.md)                                       | Who can read/write what; escalation and invitation security |
+| [CALENDAR.md](CALENDAR.md)                                             | Employee calendar export: permissions, sync rules, storage  |
+| [NOTIFICATIONS.md](NOTIFICATIONS.md)                                   | Push notifications, privacy, dedupe; planned working time   |
 | [development.md](development.md)                                       | Local setup, scripts, code style and testing                |
 | [roadmap.md](roadmap.md)                                               | Milestones and their status                                 |
 | [decisions/](decisions/)                                               | Architecture Decision Records (ADRs)                        |

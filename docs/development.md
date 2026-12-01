@@ -28,6 +28,9 @@ Add Expo packages with `npx expo install <package>` so versions match the SDK.
 | `npm run format:check`            | Prettier check                                  |
 | `npm test`                        | Jest test suite                                 |
 | `npm run validate`                | Typecheck, lint, format check and tests         |
+| `npm run test:pdf`                | PDF fixtures through the real pipeline (Deno)   |
+| `npm run functions:check`         | `deno check` for the Edge Functions             |
+| `npm run fixtures:pdf`            | Regenerate the anonymized PDF fixtures          |
 
 Run `npm run validate` before finishing any milestone or opening a pull request.
 
@@ -57,6 +60,27 @@ npm run db:types          # regenerate src/shared/lib/database.types.ts after sc
 Local emails (sign-up confirmation, password reset) are caught by Mailpit at
 http://127.0.0.1:54324. A physical phone cannot reach `127.0.0.1`; point
 `EXPO_PUBLIC_SUPABASE_URL` at your computer's LAN IP instead.
+
+### Edge Functions and PDF import
+
+`db:start:full` also starts Storage and the Edge Runtime, which serves `supabase/functions/*`.
+Restart the stack after **adding** a function. Deno 2 is needed for `test:pdf` and
+`functions:check`. OCR for scanned PDFs is optional; without it scanned files fail with a clear
+message. To enable it locally, put the secrets in `supabase/functions/.env` (never commit it):
+
+```bash
+OCR_PROVIDER=google-vision
+GOOGLE_VISION_API_KEY=...        # a Google Cloud key restricted to the Vision API
+PDF_RETENTION_SECRET=...         # any long random string, for the retention function
+PUSH_DISPATCH_SECRET=...         # any long random string, for send-push
+EXPO_ACCESS_TOKEN=...            # optional; needed once Enhanced push security is on
+```
+
+Push notifications need a development build on a real device and an EAS project id; see
+[NOTIFICATIONS.md](NOTIFICATIONS.md).
+
+In hosted projects set them with `npx supabase secrets set …` and schedule `pdf-retention`
+daily. Details: [PDF_IMPORT.md](PDF_IMPORT.md).
 
 Create new migrations with `npx supabase migration new <name>`. Details: [DATABASE.md](DATABASE.md).
 

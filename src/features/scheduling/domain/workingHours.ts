@@ -1,6 +1,7 @@
 import { toDateKey, type DateKey } from '@/shared/utils/datetime';
 
 import type { Shift, ShiftBreak, TimedShift } from './types';
+import { shiftWorkingTime, WorkingTimeError } from './workingTime';
 
 const MS_PER_MINUTE = 60_000;
 
@@ -37,13 +38,16 @@ export function unpaidBreakMinutes(breaks: readonly ShiftBreak[]): number {
 /**
  * Planned working minutes for one shift: elapsed time minus unpaid breaks.
  * Elapsed (not wall-clock) time is used so a night shift across a DST change counts
- * the hours actually worked.
+ * the hours actually worked. Delegates to `shiftWorkingTime` (single source of truth),
+ * which also rejects overlapping breaks, breaks outside the shift and missing paid flags.
  */
 export function plannedMinutes(shift: TimedShift): number {
-  const span = shiftSpanMinutes(shift);
-  const unpaid = unpaidBreakMinutes(shift.breaks);
-  if (unpaid >= span) throw new InvalidShiftError('Breaks must be shorter than the shift');
-  return span - unpaid;
+  try {
+    return shiftWorkingTime(shift).plannedPaidMinutes;
+  } catch (error) {
+    if (error instanceof WorkingTimeError) throw new InvalidShiftError(error.message);
+    throw error;
+  }
 }
 
 /** Like plannedMinutes but returns 0 instead of throwing (for display of drafts). */

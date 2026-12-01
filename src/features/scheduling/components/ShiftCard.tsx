@@ -19,6 +19,10 @@ export interface ShiftCardProps {
   showStatus?: boolean;
   /** Larger emphasis for "next shift" style highlights. */
   emphasis?: boolean;
+  /** Makes the card open the shift (e.g. the detail screen). */
+  onPress?: () => void;
+  /** Extra badge, e.g. "In calendar". */
+  trailingBadge?: string;
   testID?: string;
 }
 
@@ -29,6 +33,8 @@ export function ShiftCard({
   locationName,
   showStatus = true,
   emphasis = false,
+  onPress,
+  trailingBadge,
   testID,
 }: ShiftCardProps) {
   const { t, locale } = useTranslation();
@@ -42,7 +48,25 @@ export function ShiftCard({
   const open = shift.membershipId === null;
 
   return (
-    <Card testID={testID} padding="none" variant={emphasis ? 'elevated' : 'outlined'}>
+    <Card
+      testID={testID}
+      padding="none"
+      variant={emphasis ? 'elevated' : 'outlined'}
+      onPress={onPress}
+      accessibilityLabel={
+        onPress
+          ? [
+              timeRange,
+              positionName,
+              locationName,
+              hours,
+              cancelled ? t('schedule.cancelled') : null,
+            ]
+              .filter(Boolean)
+              .join(', ')
+          : undefined
+      }
+    >
       <View style={[styles.row, cancelled && styles.cancelled]}>
         <View style={[styles.rail, open && styles.railOpen, cancelled && styles.railCancelled]} />
         <View style={styles.body}>
@@ -59,6 +83,7 @@ export function ShiftCard({
             {showStatus && open && !cancelled ? (
               <Badge label={t('schedule.openShifts')} tone="warning" />
             ) : null}
+            {trailingBadge ? <Badge label={trailingBadge} tone="accent" /> : null}
           </View>
           {employeeName ? <AppText variant="bodyStrong">{employeeName}</AppText> : null}
           <View style={styles.meta}>

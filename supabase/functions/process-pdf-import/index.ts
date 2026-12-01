@@ -1,0 +1,213 @@
+/**
+ * process-pdf-import
+ *
+ * POST { "importId": "<uuid>" } with the user's session (Authorization: Bearer <jwt>).
+ *
+ * 1. Authorises the caller by reading the import through RLS with THEIR session
+ *    (only owners/managers of the import's location can see it).
+ * 2. Downloads the PDF from the private bucket with the service role (server-only key),
+ *    validates it, hashes it and rejects duplicate files for the location.
+ * 3. Extracts text (unpdf); falls back to OCR only when the text layer is insufficient.
+ * 4. Parses rows, matches names against active members, stores rows for review.
+ *
+ * Never creates shifts. Shifts are created only by confirm_pdf_import after review.
+ */
+import { createClient } from '@supabase/supabase-js';
+
+import { PdfError } from '../_shared/pdf/extract.ts';
+import { OcrUnavailableError, ocrProviderFromEnv } from '../_shared/pdf/ocr.ts';
+import { runPdfPipeline, sha256Hex } from '../_shared/pdf/pipeline.ts';
+import type { Member } from '../_shared/roster/types.ts';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+
+const env = (key: string) => Deno.env.get(key);
+const SUPABASE_URL = env('SUPABASE_URL')!;
+const PUBLIC_KEY = env('SUPABASE_ANON_KEY') ?? env('SUPABASE_PUBLISHABLE_KEY')!;
+const SERVICE_KEY = env('SUPABASE_SERVICE_ROLE_KEY') ?? env('SUPABASE_SECRET_KEY')!;
+const BUCKET = 'roster-imports';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function viennaToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date());
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+
+  const authorization = req.headers.get('Authorization');
+  if (!authorization) return json({ error: 'unauthorized' }, 401);
+
+  let importId: string;
+  try {
+    importId = String((await req.json()).importId ?? '');
+  } catch {
+    return json({ error: 'bad_request' }, 400);
+  }
+  if (!UUID.test(importId)) return json({ error: 'bad_request' }, 400);
+
+  // 1. Authorisation through RLS, as the caller.
+  const userClient = createClient(SUPABASE_URL, PUBLIC_KEY, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false },
+  });
+  const { data: visible, error: visibleError } = await userClient
+    .from('pdf_imports')
+    .select('id, business_id, location_id, storage_path, status')
+    .eq('id', importId)
+    .maybeSingle();
+  if (visibleError || !visible) return json({ error: 'not_found' }, 404);
+  if (!['uploaded', 'failed'].includes(visible.status)) {
+    return json({ error: 'already_processed', status: visible.status }, 409);
+  }
+
+  // From here on: trusted server-side work with the service role.
+  const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+  const fail = async (code: string, message: string, details: Record<string, unknown> = {}) => {
+    await admin
+      .from('pdf_imports')
+      .update({
+        status: 'failed',
+        error_details: { code, message, ...details },
+        processed_at: new Date().toISOString(),
+      })
+      .eq('id', importId);
+    return json({ status: 'failed', error: code, message, ...details }, 422);
+  };
+
+  await admin
+    .from('pdf_imports')
+    .update({ status: 'processing', error_details: null })
+    .eq('id', importId);
+
+  try {
+    const { data: blob, error: downloadError } = await admin.storage
+      .from(BUCKET)
+      .download(visible.storage_path);
+    if (downloadError || !blob)
+      return await fail('file_missing', 'The uploaded file could not be found.');
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+
+    const hash = await sha256Hex(bytes);
+    const { data: duplicate } = await admin
+      .from('pdf_imports')
+      .select('id, created_at, status')
+      .eq('location_id', visible.location_id)
+      .eq('file_sha256', hash)
+      .in('status', ['processing', 'needs_review', 'completed'])
+      .neq('id', importId)
+      .limit(1)
+      .maybeSingle();
+    await admin
+      .from('pdf_imports')
+      .update({ file_sha256: duplicate ? null : hash })
+      .eq('id', importId);
+    if (duplicate) {
+      return await fail(
+        'duplicate_file',
+        'This file has already been imported for this location.',
+        {
+          existingImportId: duplicate.id,
+          existingCreatedAt: duplicate.created_at,
+        },
+      );
+    }
+
+    const { data: memberRows, error: membersError } = await admin
+      .from('memberships')
+      .select('id, profile:profiles(full_name, email)')
+      .eq('business_id', visible.business_id)
+      .eq('status', 'active');
+    if (membersError) throw membersError;
+    const members: Member[] = (memberRows ?? []).map((m) => {
+      const profile = m.profile as unknown as { full_name: string; email: string | null } | null;
+      return {
+        membershipId: m.id,
+        name: profile?.full_name || profile?.email?.split('@')[0] || '',
+      };
+    });
+
+    const result = await runPdfPipeline(bytes, {
+      members,
+      reference: viennaToday(),
+      ocr: ocrProviderFromEnv(env),
+    });
+    const { parsed } = result;
+    if (parsed.rows.length === 0) {
+      return await fail('no_shifts_found', 'No shifts could be recognised in this PDF.', {
+        method: result.method,
+        pageCount: result.pageCount,
+      });
+    }
+
+    // Replace rows of an earlier failed attempt, then store the new ones.
+    await admin.from('pdf_import_rows').delete().eq('import_id', importId);
+    const { error: insertError } = await admin.from('pdf_import_rows').insert(
+      parsed.rows.map((r) => ({
+        import_id: importId,
+        business_id: visible.business_id,
+        location_id: visible.location_id,
+        row_index: r.rowIndex,
+        page: r.page,
+        source_text: r.sourceText,
+        extracted_name: r.extractedName,
+        matched_membership_id: r.matchedMembershipId,
+        match_candidates: r.candidates.map((c) => ({
+          membership_id: c.membershipId,
+          name: c.name,
+          score: c.score,
+        })),
+        shift_date: r.shiftDate,
+        start_time: r.startTime,
+        end_time: r.endTime,
+        break_minutes: r.breakMinutes,
+        break_start: r.breakStart,
+        break_end: r.breakEnd,
+        confidence: r.confidence,
+        validation_errors: r.issues,
+      })),
+    );
+    if (insertError) throw insertError;
+
+    const confidence = parsed.rows.reduce((sum, r) => sum + r.confidence, 0) / parsed.rows.length;
+    const summary = {
+      layout: parsed.layout,
+      rows: parsed.rows.length,
+      matched: parsed.rows.filter((r) => r.matchedMembershipId).length,
+      unmatched: parsed.rows.filter((r) => !r.matchedMembershipId).length,
+      issues: parsed.issues,
+      ocrProvider: result.method === 'ocr' ? 'configured' : null,
+    };
+    await admin
+      .from('pdf_imports')
+      .update({
+        status: 'needs_review',
+        extraction_method: result.method,
+        extraction_result: summary,
+        page_count: result.pageCount,
+        week_start: parsed.weekStart,
+        confidence: Math.round(confidence * 1000) / 1000,
+        processed_at: new Date().toISOString(),
+        error_details: null,
+      })
+      .eq('id', importId);
+
+    return json({ status: 'needs_review', method: result.method, ...summary });
+  } catch (error) {
+    if (error instanceof PdfError) return await fail(error.code, error.message);
+    if (error instanceof OcrUnavailableError) return await fail('ocr_unavailable', error.message);
+    console.error('process-pdf-import failed', error);
+    return await fail('processing_error', 'The PDF could not be processed.');
+  }
+});

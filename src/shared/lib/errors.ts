@@ -27,6 +27,22 @@ const AUTH_CODES: Record<string, TranslationKey> = {
   same_password: 'errors.samePassword',
 };
 
+/** Codes returned by the process-pdf-import Edge Function. */
+const IMPORT_CODES: Record<string, TranslationKey> = {
+  duplicate_file: 'errors.importDuplicate',
+  not_pdf: 'errors.importNotPdf',
+  empty: 'errors.importNotPdf',
+  unreadable: 'errors.importNotPdf',
+  too_large: 'errors.importTooLarge',
+  encrypted: 'errors.importEncrypted',
+  too_many_pages: 'errors.importTooManyPages',
+  ocr_unavailable: 'errors.importOcrUnavailable',
+  no_shifts_found: 'errors.importNoShifts',
+  processing_error: 'errors.importFailed',
+  file_missing: 'errors.importFailed',
+  already_processed: 'errors.importFailed',
+};
+
 const POSTGRES_CODES: Record<string, TranslationKey> = {
   '42501': 'errors.forbidden',
   '23505': 'errors.duplicate',
@@ -40,6 +56,16 @@ export function errorKey(error: unknown): TranslationKey {
   const message = typeof e.message === 'string' ? e.message : '';
   const code = typeof e.code === 'string' ? e.code : '';
 
+  if (code in IMPORT_CODES) return IMPORT_CODES[code] as TranslationKey;
+  if (message.includes('already published; imported shifts')) return 'errors.importPublished';
+  if (
+    message.includes('must be approved or rejected') ||
+    message.includes('approved rows still have errors')
+  ) {
+    return 'errors.importNotReviewed';
+  }
+  if (message.includes('already been confirmed')) return 'errors.importAlreadyConfirmed';
+  if (message.includes('overlaps an existing shift')) return 'errors.overlap';
   if (message.includes('invitation is invalid or has expired')) return 'errors.invitationInvalid';
   if (message.includes('cancel them instead')) return 'errors.publishedDelete';
   if (message.includes('without working time')) return 'errors.publishNoWorkingTime';

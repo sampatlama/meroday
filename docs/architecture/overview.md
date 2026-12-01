@@ -27,8 +27,8 @@ leave management, shift swapping.
 | Server state    | TanStack Query                                  | Installed                                  |
 | Client state    | Zustand (session, locale, active business)      | Installed                                  |
 | Validation      | Zod                                             | Installed                                  |
-| Notifications   | Expo Notifications                              | Planned                                    |
-| Device calendar | Expo Calendar                                   | Planned                                    |
+| Notifications   | Expo Notifications + Expo push service          | Installed (send-push Edge Function)        |
+| Device calendar | Expo Calendar                                   | Installed (employee export, native only)   |
 | Lint / format   | ESLint (eslint-config-expo) + Prettier          | Installed                                  |
 | Tests           | Jest (jest-expo) + React Native Testing Library | Installed                                  |
 
