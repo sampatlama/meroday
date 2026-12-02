@@ -207,10 +207,11 @@ export type Database = {
           accepted_by: string | null;
           business_id: string;
           created_at: string;
-          email: string;
+          email: string | null;
           expires_at: string;
           id: string;
           invited_by: string | null;
+          kind: Database['public']['Enums']['invitation_kind'];
           location_id: string | null;
           revoked_at: string | null;
           role: Database['public']['Enums']['membership_role'];
@@ -223,10 +224,11 @@ export type Database = {
           accepted_by?: string | null;
           business_id: string;
           created_at?: string;
-          email: string;
+          email?: string | null;
           expires_at?: string;
           id?: string;
           invited_by?: string | null;
+          kind?: Database['public']['Enums']['invitation_kind'];
           location_id?: string | null;
           revoked_at?: string | null;
           role: Database['public']['Enums']['membership_role'];
@@ -238,10 +240,11 @@ export type Database = {
           accepted_by?: string | null;
           business_id?: string;
           created_at?: string;
-          email?: string;
+          email?: string | null;
           expires_at?: string;
           id?: string;
           invited_by?: string | null;
+          kind?: Database['public']['Enums']['invitation_kind'];
           location_id?: string | null;
           revoked_at?: string | null;
           role?: Database['public']['Enums']['membership_role'];
@@ -1258,6 +1261,14 @@ export type Database = {
           token: string;
         }[];
       };
+      create_link_invitation: {
+        Args: { p_business_id: string; p_location_id?: string };
+        Returns: {
+          expires_at: string;
+          invitation_id: string;
+          token: string;
+        }[];
+      };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       enqueue_shift_reminders: { Args: { p_now?: string }; Returns: number };
       export_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1290,6 +1301,18 @@ export type Database = {
         Args: { p_limit?: number };
         Returns: {
           ticket_id: string;
+        }[];
+      };
+      preview_invitation: {
+        Args: { p_token: string };
+        Returns: {
+          business_name: string;
+          email: string;
+          expires_at: string;
+          kind: Database['public']['Enums']['invitation_kind'];
+          location_name: string;
+          role: Database['public']['Enums']['membership_role'];
+          state: string;
         }[];
       };
       prune_push_data: { Args: Record<PropertyKey, never>; Returns: undefined };
@@ -1347,6 +1370,7 @@ export type Database = {
       change_request_status: 'pending' | 'approved' | 'rejected' | 'cancelled';
       employment_type: 'full_time' | 'part_time' | 'marginal' | 'apprentice' | 'other';
       import_row_status: 'pending' | 'approved' | 'rejected' | 'imported';
+      invitation_kind: 'email' | 'link';
       invitation_status: 'pending' | 'accepted' | 'revoked';
       membership_role: 'owner' | 'manager' | 'employee';
       membership_status: 'active' | 'inactive';
@@ -1486,6 +1510,7 @@ export const Constants = {
       change_request_status: ['pending', 'approved', 'rejected', 'cancelled'],
       employment_type: ['full_time', 'part_time', 'marginal', 'apprentice', 'other'],
       import_row_status: ['pending', 'approved', 'rejected', 'imported'],
+      invitation_kind: ['email', 'link'],
       invitation_status: ['pending', 'accepted', 'revoked'],
       membership_role: ['owner', 'manager', 'employee'],
       membership_status: ['active', 'inactive'],

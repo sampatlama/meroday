@@ -280,7 +280,7 @@ export function EmployeesScreen() {
               <ListItem
                 key={inv.id}
                 testID={`pending-invite-${inv.id}`}
-                title={inv.email}
+                title={inv.email ?? t('invitations.qrInvitation')}
                 subtitle={`${t(`roles.${inv.role}`)} · ${t('invitations.expires', { date: formatDate(inv.expiresAt) })}`}
                 trailing={
                   <Button
@@ -296,6 +296,13 @@ export function EmployeesScreen() {
             ))}
           </Card>
         )}
+        <Button
+          testID="team-all-invitations"
+          label={t('invitations.viewAll')}
+          variant="ghost"
+          size="sm"
+          onPress={() => router.push('/invitations')}
+        />
       </Section>
       <EditNameSheet
         visible={renaming !== null}

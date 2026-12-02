@@ -104,6 +104,8 @@ function RootNavigator() {
           name="invite-member"
           options={{ ...modalHeader(t('invitations.inviteTitle')), presentation: 'modal' }}
         />
+        <Stack.Screen name="invite-qr" options={modalHeader(t('invitations.qrTitle'))} />
+        <Stack.Screen name="invitations" options={modalHeader(t('invitations.allTitle'))} />
         <Stack.Screen name="locations" options={modalHeader(t('locations.title'))} />
         <Stack.Screen name="catalog" options={modalHeader(t('catalog.title'))} />
         <Stack.Screen name="pdf-import/index" options={modalHeader(t('pdfImport.title'))} />

@@ -34,6 +34,11 @@ export const queryKeys = {
   team: (businessId: string) => ['team', businessId] as const,
   invitations: (businessId: string) => ['invitations', businessId] as const,
   invitationPreview: (token: string) => ['invitationPreview', token] as const,
+  /** Nested under `invitations(businessId)` so creating or revoking refreshes it too. */
+  allInvitations: (businessId: string) => ['invitations', businessId, 'all'] as const,
+  invitationStatus: (businessId: string, invitationId: string) =>
+    ['invitations', businessId, 'status', invitationId] as const,
+  invitationInspection: (token: string) => ['invitationInspection', token] as const,
   schedule: (locationId: string, weekStart: string) => ['schedule', locationId, weekStart] as const,
   shifts: (businessId: string, from: string, to: string) =>
     ['shifts', businessId, from, to] as const,

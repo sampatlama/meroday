@@ -36,6 +36,59 @@ export async function signUp(
   return { session: data.session, needsEmailConfirmation: data.session === null };
 }
 
+/**
+ * Sends a six-digit sign-in code (the project's OTP email template). Creates the auth user
+ * if needed, so the response is identical for new and existing addresses: nobody learns
+ * whether an email has an account before proving they own it.
+ */
+export async function sendEmailCode(
+  client: AppSupabaseClient,
+  email: string,
+  options: { locale: 'de' | 'en' },
+): Promise<void> {
+  const { error } = await client.auth.signInWithOtp({
+    email,
+    // `data` is applied only when this call creates the account (ignored for existing
+    // ones), so `password_pending` marks accounts that still have to choose a password.
+    options: {
+      shouldCreateUser: true,
+      data: { preferred_locale: options.locale, password_pending: true },
+    },
+  });
+  if (error) throw error;
+}
+
+/** Verifies the emailed code. The resulting session proves ownership of the address. */
+export async function verifyEmailCode(
+  client: AppSupabaseClient,
+  email: string,
+  code: string,
+): Promise<Session> {
+  const { data, error } = await client.auth.verifyOtp({ email, token: code, type: 'email' });
+  if (error) throw error;
+  if (!data.session) throw new Error('verification returned no session');
+  return data.session;
+}
+
+/**
+ * True when the account was created by an email code and has not chosen a password yet.
+ * UX only (which fields to show); it grants nothing.
+ */
+export function accountNeedsPassword(
+  user: { user_metadata?: Record<string, unknown> } | null | undefined,
+): boolean {
+  return user?.user_metadata?.password_pending === true;
+}
+
+/** Sets the first password of an account created by an email code. */
+export async function setInitialPassword(
+  client: AppSupabaseClient,
+  password: string,
+): Promise<void> {
+  const { error } = await client.auth.updateUser({ password, data: { password_pending: null } });
+  if (error) throw error;
+}
+
 export async function signIn(client: AppSupabaseClient, input: SignInInput): Promise<Session> {
   const { data, error } = await client.auth.signInWithPassword(input);
   if (error) throw error;

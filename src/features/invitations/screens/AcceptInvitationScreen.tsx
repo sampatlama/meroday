@@ -26,19 +26,21 @@ import { queryKeys } from '@/shared/lib/queryClient';
 import { requireSupabase } from '@/shared/lib/supabase';
 import { spacing } from '@/shared/theme';
 
-import { acceptInvitation, previewInvitation } from '../api/invitationApi';
+import { acceptInvitation, inspectInvitation } from '../api/invitationApi';
+import { LinkInviteOnboarding } from '../components/LinkInviteOnboarding';
 import { isInvitationToken } from '../domain/inviteLink';
 import { usePendingInviteStore } from '../store/pendingInviteStore';
 
 /**
- * Opened from an invitation link (`/invite?token=…`).
+ * Opened from an invitation link (`/invite?token=…`), including QR codes.
  *
- * The preview only displays what the invitation says. Acceptance happens exclusively in
- * the `accept_invitation` database function, which checks the token, expiry, single use
- * and that the signed-in user's confirmed email matches the invited email.
+ * The preview only displays what the invitation says (or why it can't be used). Acceptance
+ * happens exclusively in the `accept_invitation` database function, which checks the token,
+ * expiry and single use, plus the email binding (email invitations) or an email verified
+ * by code in this session (QR / link invitations).
  */
 export function AcceptInvitationScreen() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ token?: string }>();
   const token = (params.token ?? '').toLowerCase();
@@ -58,15 +60,19 @@ export function AcceptInvitationScreen() {
   const nameValue = fullName ?? profile.data?.fullName ?? '';
 
   const preview = useQuery({
-    queryKey: queryKeys.invitationPreview(token),
-    queryFn: () => previewInvitation(requireSupabase(), token),
+    queryKey: queryKeys.invitationInspection(token),
+    queryFn: () => inspectInvitation(requireSupabase(), token),
     enabled: validFormat,
   });
+  const usable = preview.data?.state === 'valid';
 
-  // Remember the invitation so it resumes after sign-in / sign-up.
+  // Remember the invitation so it resumes after sign-in / sign-up; forget a dead one so
+  // the entry route doesn't keep sending the user back to it.
+  const dead = preview.isSuccess && !usable;
   useEffect(() => {
-    if (validFormat && preview.data) setPendingToken(token);
-  }, [validFormat, preview.data, token, setPendingToken]);
+    if (validFormat && usable) setPendingToken(token);
+    if (dead && usePendingInviteStore.getState().token === token) setPendingToken(null);
+  }, [validFormat, usable, dead, token, setPendingToken]);
 
   const accept = useMutation({
     mutationFn: (name: string) => acceptInvitation(requireSupabase(), token, name),
@@ -107,13 +113,42 @@ export function AcceptInvitationScreen() {
     );
   }
 
-  if (!validFormat || (preview.isSuccess && preview.data === null)) {
+  if (!validFormat || (preview.isSuccess && !usable)) {
+    const state = preview.data?.state;
+    const copy =
+      state === 'expired'
+        ? {
+            title: t('invitations.stateExpiredTitle'),
+            message: t('invitations.stateExpiredMessage'),
+            icon: 'time-outline' as const,
+            testID: 'screen-invite-expired',
+          }
+        : state === 'revoked'
+          ? {
+              title: t('invitations.stateRevokedTitle'),
+              message: t('invitations.stateRevokedMessage'),
+              icon: 'close-circle-outline' as const,
+              testID: 'screen-invite-revoked',
+            }
+          : state === 'used'
+            ? {
+                title: t('invitations.stateUsedTitle'),
+                message: t('invitations.stateUsedMessage'),
+                icon: 'checkmark-done-outline' as const,
+                testID: 'screen-invite-used',
+              }
+            : {
+                title: t('invitations.invalidTitle'),
+                message: t('invitations.invalidMessage'),
+                icon: 'mail-unread-outline' as const,
+                testID: 'screen-invite-invalid',
+              };
     return (
-      <AuthLayout title={t('invitations.invalidTitle')} testID="screen-invite-invalid">
+      <AuthLayout title={copy.title} testID={copy.testID}>
         <EmptyState
-          icon="mail-unread-outline"
-          title={t('invitations.invalidTitle')}
-          message={t('invitations.invalidMessage')}
+          icon={copy.icon}
+          title={copy.title}
+          message={copy.message}
           action={{
             label: t('auth.continue'),
             onPress: () => {
@@ -146,8 +181,49 @@ export function AcceptInvitationScreen() {
   const businessName = invitation?.businessName ?? '';
   if (!invitation) return null;
 
+  const expiresLabel = invitation.expiresAt
+    ? new Intl.DateTimeFormat(locale === 'de' ? 'de-AT' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'Europe/Vienna',
+      }).format(new Date(invitation.expiresAt))
+    : null;
+
+  if (invitation.kind === 'link') {
+    return (
+      <AuthLayout title={t('invitations.invitedTitle')} testID="screen-invite-link">
+        <Card>
+          <View style={styles.card}>
+            <AppText variant="heading" testID="invite-business-name">
+              {businessName}
+            </AppText>
+            <AppText tone="secondary">
+              {t('invitations.linkInvitedBody', { business: businessName })}
+            </AppText>
+            <View style={styles.badges}>
+              <Badge label={t('roles.employee')} tone="accent" />
+              {invitation.locationName ? (
+                <Badge label={t('invitations.atLocation', { location: invitation.locationName })} />
+              ) : null}
+            </View>
+            {expiresLabel ? (
+              <AppText variant="caption" tone="muted">
+                {t('invitations.validUntil', { date: expiresLabel })}
+              </AppText>
+            ) : null}
+          </View>
+        </Card>
+        <LinkInviteOnboarding token={token} businessName={businessName} />
+      </AuthLayout>
+    );
+  }
+
+  // Email invitations always carry the invited address.
+  const invitedEmail = invitation.email ?? '';
+  const role = invitation.role ?? 'employee';
+
   const signedInEmail = session?.user.email?.toLowerCase() ?? null;
-  const emailMatches = signedInEmail === invitation.email;
+  const emailMatches = signedInEmail === invitedEmail;
 
   return (
     <AuthLayout title={t('invitations.invitedTitle')} testID="screen-invite">
@@ -157,17 +233,17 @@ export function AcceptInvitationScreen() {
           <AppText tone="secondary">
             {t('invitations.invitedBody', {
               business: businessName,
-              role: t(`roles.${invitation.role}`),
+              role: t(`roles.${role}`),
             })}
           </AppText>
           <View style={styles.badges}>
-            <Badge label={t(`roles.${invitation.role}`)} tone="accent" />
+            <Badge label={t(`roles.${role}`)} tone="accent" />
             {invitation.locationName ? (
               <Badge label={t('invitations.atLocation', { location: invitation.locationName })} />
             ) : null}
           </View>
           <AppText variant="caption" tone="muted">
-            {t('invitations.forEmail', { email: invitation.email })}
+            {t('invitations.forEmail', { email: invitedEmail })}
           </AppText>
         </View>
       </Card>
@@ -186,7 +262,7 @@ export function AcceptInvitationScreen() {
             onPress={() =>
               router.push({
                 pathname: '/sign-up',
-                params: { email: invitation.email, business: businessName },
+                params: { email: invitedEmail, business: businessName },
               })
             }
           />
@@ -195,9 +271,7 @@ export function AcceptInvitationScreen() {
             label={t('auth.signInSubmit')}
             variant="secondary"
             fullWidth
-            onPress={() =>
-              router.push({ pathname: '/sign-in', params: { email: invitation.email } })
-            }
+            onPress={() => router.push({ pathname: '/sign-in', params: { email: invitedEmail } })}
           />
         </>
       ) : emailMatches ? (
@@ -240,7 +314,7 @@ export function AcceptInvitationScreen() {
             tone="warning"
             message={t('invitations.wrongAccount', {
               current: signedInEmail ?? '',
-              invited: invitation.email,
+              invited: invitedEmail,
             })}
           />
           <Button

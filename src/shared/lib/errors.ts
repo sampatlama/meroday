@@ -81,6 +81,11 @@ export function errorKey(error: unknown): TranslationKey {
   }
   if (message.includes('already been confirmed')) return 'errors.importAlreadyConfirmed';
   if (message.includes('overlaps an existing shift')) return 'errors.overlap';
+  if (message.includes('invitation has already been used')) return 'errors.invitationUsed';
+  if (message.includes('invitation has been revoked')) return 'errors.invitationRevoked';
+  if (message.includes('invitation has expired')) return 'errors.invitationExpired';
+  if (message.includes('email address not verified')) return 'errors.emailNotVerified';
+  if (message.includes('too many open QR invitations')) return 'errors.tooManyQrInvitations';
   if (message.includes('invitation is invalid or has expired')) return 'errors.invitationInvalid';
   if (message.includes('cancel them instead')) return 'errors.publishedDelete';
   if (message.includes('without working time')) return 'errors.publishNoWorkingTime';

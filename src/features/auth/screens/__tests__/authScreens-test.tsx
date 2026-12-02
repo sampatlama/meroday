@@ -59,6 +59,8 @@ const routes = {
 
 const TOKEN = 'ab'.repeat(32);
 const preview = {
+  state: 'valid',
+  kind: 'email',
   business_name: 'Gasthaus Linde',
   location_name: 'Hauptlokal',
   role: 'employee',
@@ -85,12 +87,12 @@ describe('SignInScreen', () => {
     mockAuth.signInWithPassword.mockResolvedValue({ data: { session: {} }, error: null });
     await renderRouter(routes, { initialUrl: '/sign-in', wrapper });
     await fireEvent.changeText(screen.getByTestId('sign-in-email'), ' Anna@Example.AT ');
-    await fireEvent.changeText(screen.getByLabelText('Password'), 'correct-horse');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'Correct-Horse-9');
     await fireEvent.press(screen.getByTestId('sign-in-submit'));
     await waitFor(() =>
       expect(mockAuth.signInWithPassword).toHaveBeenCalledWith({
         email: 'anna@example.at',
-        password: 'correct-horse',
+        password: 'Correct-Horse-9',
       }),
     );
   });
@@ -114,7 +116,7 @@ describe('SignUpScreen', () => {
     await renderRouter(routes, { initialUrl: '/sign-up', wrapper });
     await fireEvent.changeText(screen.getByLabelText('Full name'), 'Anna Huber');
     await fireEvent.changeText(screen.getByLabelText('Email'), 'anna@example.at');
-    await fireEvent.changeText(screen.getByLabelText('Password'), 'correct-horse');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'Correct-Horse-9');
     await fireEvent.press(screen.getByTestId('sign-up-submit'));
     expect(await screen.findByTestId('screen-check-email')).toBeOnTheScreen();
     expect(mockAuth.signUp.mock.calls[0][0].options.data).toEqual({
@@ -131,7 +133,7 @@ describe('SignUpScreen', () => {
     await renderRouter(routes, { initialUrl: '/sign-up', wrapper });
     await fireEvent.changeText(screen.getByLabelText('Full name'), 'Anna');
     await fireEvent.changeText(screen.getByLabelText('Email'), 'anna@example.at');
-    await fireEvent.changeText(screen.getByLabelText('Password'), 'correct-horse');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'Correct-Horse-9');
     await fireEvent.press(screen.getByTestId('sign-up-submit'));
     expect(await screen.findByTestId('sign-up-error')).toHaveTextContent(
       /An account with this email already exists\. Sign in instead\./,
@@ -143,7 +145,7 @@ describe('AcceptInvitationScreen', () => {
   const rpcRouter = (overrides: Record<string, unknown> = {}) =>
     mockRpc.mockImplementation((fn: string) => {
       if (fn in overrides) return Promise.resolve(overrides[fn]);
-      if (fn === 'get_invitation') return Promise.resolve({ data: [preview], error: null });
+      if (fn === 'preview_invitation') return Promise.resolve({ data: [preview], error: null });
       if (fn === 'accept_invitation') return Promise.resolve({ data: 'membership-1', error: null });
       return Promise.resolve({ data: null, error: { message: 'unexpected' } });
     });
@@ -155,7 +157,7 @@ describe('AcceptInvitationScreen', () => {
   });
 
   it('shows invalid/expired invitations as unavailable', async () => {
-    rpcRouter({ get_invitation: { data: [], error: null } });
+    rpcRouter({ preview_invitation: { data: [], error: null } });
     await renderRouter(routes, { initialUrl: `/invite?token=${TOKEN}`, wrapper });
     expect(await screen.findByTestId('screen-invite-invalid')).toBeOnTheScreen();
   });
@@ -210,7 +212,7 @@ describe('AcceptInvitationScreen', () => {
 
   it('keeps showing success after the route re-mounts (access changed on accept)', async () => {
     // Accepting makes the invitation unavailable, so a fresh preview returns nothing.
-    rpcRouter({ get_invitation: { data: [], error: null } });
+    rpcRouter({ preview_invitation: { data: [], error: null } });
     usePendingInviteStore.setState({ accepted: { token: TOKEN, businessName: 'Gasthaus Linde' } });
     await renderRouter(routes, { initialUrl: `/invite?token=${TOKEN}`, wrapper });
     expect(await screen.findByTestId('screen-invite-accepted')).toBeOnTheScreen();

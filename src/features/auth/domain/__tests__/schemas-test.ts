@@ -20,9 +20,27 @@ describe('auth form validation', () => {
 
   it('accepts a valid registration', () => {
     expect(
-      signUpSchema.safeParse({ fullName: 'Anna Huber', email: 'a@b.at', password: 'correct-horse' })
-        .success,
+      signUpSchema.safeParse({
+        fullName: 'Anna Huber',
+        email: 'a@b.at',
+        password: 'Correct-Horse-9',
+      }).success,
     ).toBe(true);
+  });
+
+  it.each([['correcthorse9'], ['CORRECTHORSE9'], ['CorrectHorse']])(
+    'requires upper, lower and a digit like Supabase Auth (%s)',
+    (password) => {
+      const r = signUpSchema.safeParse({ fullName: 'A', email: 'a@b.at', password });
+      expect(r.success).toBe(false);
+      if (!r.success) expect(fieldErrors(r.error).password).toBe('validation.passwordComplexity');
+    },
+  );
+
+  it('rejects passwords shorter than 10 characters', () => {
+    const r = signUpSchema.safeParse({ fullName: 'A', email: 'a@b.at', password: 'Abcdef12' });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(fieldErrors(r.error).password).toBe('validation.passwordLength');
   });
 
   it('rejects passwords above the bcrypt limit', () => {
@@ -31,7 +49,10 @@ describe('auth form validation', () => {
   });
 
   it('requires matching passwords when resetting', () => {
-    const r = newPasswordSchema.safeParse({ password: 'abcdefgh', confirmPassword: 'abcdefgX' });
+    const r = newPasswordSchema.safeParse({
+      password: 'Abcdefgh12',
+      confirmPassword: 'Abcdefgh1X',
+    });
     expect(r.success).toBe(false);
     if (!r.success)
       expect(fieldErrors(r.error)).toEqual({ confirmPassword: 'validation.passwordMismatch' });

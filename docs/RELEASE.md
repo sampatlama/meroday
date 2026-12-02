@@ -220,6 +220,33 @@ hardcode an address in the code. Set it wherever the app is built:
 Verify a web build includes it: open `/delete-account` signed out and check the mail link, or
 search the deployed `/_expo/static/js/web/*.js` bundle for the address.
 
+## Public web URL (QR invitations)
+
+QR invitation codes encode `<EXPO_PUBLIC_WEB_URL>/invite?token=…` so phone cameras open the
+invitation in a browser. Production value: `https://meroday.sampattv.workers.dev`. Never hardcode
+it in code. Set it like the other public variables:
+
+- **EAS (iOS/Android):**
+  `npx eas-cli@latest env:create --name EXPO_PUBLIC_WEB_URL --value https://meroday.sampattv.workers.dev --environment production --visibility plaintext`
+  (and the matching value for `preview` / `development`).
+- **Cloudflare (web):** add it under the Worker's _Settings → Build → Variables and secrets_ and
+  redeploy. Without it the web app falls back to the origin it is served from.
+- **Local:** optional. On web the dev server origin (e.g. `http://localhost:8082`) is used.
+
+Only `https` URLs are accepted (`http` only for localhost). If none is available, the QR screen
+shows a configuration notice instead of a code.
+
+## Email codes (QR invitations)
+
+The QR onboarding signs the employee in with `signInWithOtp` + `verifyOtp` (six-digit code).
+Before releasing:
+
+- The project's six-digit OTP email template must contain `{{ .Token }}` in **Magic Link**, and
+  also in **Confirm signup** if "Confirm email" is enabled (new addresses get that one).
+- Use custom SMTP. Supabase's built-in mailer sends only a few emails per hour.
+- Recommended: enable "Confirm email". Link invitations don't rely on it (they require an `otp`
+  session), but email invitations accept any confirmed email.
+
 ## Error monitoring (Sentry)
 
 Code is in `src/shared/lib/monitoring.ts` and `monitoringScrub.ts`. It is active only in

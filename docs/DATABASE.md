@@ -55,6 +55,7 @@ erDiagram
 | `membership_role`   | `owner`, `manager`, `employee`                                                                                                           |
 | `membership_status` | `active`, `inactive`                                                                                                                     |
 | `invitation_status` | `pending`, `accepted`, `revoked` (expiry is derived from `expires_at`)                                                                   |
+| `invitation_kind`   | `email`, `link` (QR code / shareable link)                                                                                               |
 | `employment_type`   | `full_time`, `part_time`, `marginal` (geringfügig), `apprentice`, `other`                                                                |
 | `schedule_status`   | `draft`, `published`, `archived`                                                                                                         |
 | `shift_status`      | `scheduled`, `cancelled`                                                                                                                 |
@@ -145,15 +146,18 @@ department (same-business FK) and has an optional `#RRGGBB` colour.
 | Column                       | Type              | Notes                                                       |
 | ---------------------------- | ----------------- | ----------------------------------------------------------- |
 | `business_id`, `location_id` | uuid              | Same-business location FK                                   |
-| `email`                      | text              | Stored trimmed and lower-case; validated format             |
+| `kind`                       | invitation_kind   | `email` (bound to an address) or `link` (QR code / link)    |
+| `email`                      | text              | Trimmed, lower-case, validated. **NULL** for `link` (CHECK) |
 | `role`                       | membership_role   | `manager` or `employee` only (CHECK)                        |
 | `token_hash`                 | text              | `hex(sha256(token))`, unique. **Never readable by clients** |
 | `status`                     | invitation_status |                                                             |
 | `invited_by`, `accepted_by`  | uuid              | FK → profiles (set null)                                    |
-| `expires_at`                 | timestamptz       | Default now + 7 days                                        |
+| `expires_at`                 | timestamptz       | Default now + 7 days; `link` invitations now + 24 hours     |
 | `accepted_at`, `revoked_at`  | timestamptz       | Required by CHECK for the matching status                   |
 
 A partial unique index allows only **one pending invitation per email per business**.
+`invitations_kind_shape` (CHECK) requires an email for `email` invitations and, for `link`
+invitations, a NULL email and the `employee` role.
 
 ### schedules
 
@@ -294,24 +298,26 @@ foreign key**, so history survives deletes. The table is append-only for clients
 
 ### RPCs (callable by signed-in users)
 
-| Function                                                                                                                                   | Purpose                                                                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `create_business(p_name, p_industry, p_street_address, p_postal_code, p_city, p_country_code = 'AT', p_timezone = 'Europe/Vienna') → uuid` | Creates the business and the caller's owner membership atomically                                                                                      |
-| `get_invitation(token) → (business_name, location_name, role, email, expires_at)`                                                          | Invite-link preview; callable signed out; empty for invalid/used/revoked/expired tokens                                                                |
-| `create_invitation(business_id, email, role, location_id) → (invitation_id, token, expires_at)`                                            | Returns the raw token **once**; only its hash is stored                                                                                                |
-| `accept_invitation(token, full_name?) → membership_id`                                                                                     | Requires the token **and** a confirmed account email equal to the invited email. Optional name chosen by the invitee (validated)                       |
-| `revoke_invitation(invitation_id)`                                                                                                         | Revokes a pending invitation                                                                                                                           |
-| `save_shift(shift_id, schedule_id, membership_id, position_id, starts_at, ends_at, notes, breaks) → uuid`                                  | Creates/updates a shift and replaces its breaks atomically (null employee = open shift)                                                                |
-| `publish_schedule(schedule_id) → timestamptz`                                                                                              | Validates a draft (active members, working time) and publishes; notifies employees                                                                     |
-| `confirm_pdf_import(import_id) → {created, duplicates, schedule_ids}`                                                                      | Turns approved import rows into **draft** shifts in one transaction; see PDF_IMPORT.md                                                                 |
-| `delete_my_account()`                                                                                                                      | Deletes the caller's account (re-auth in the app). Refuses for a sole owner. Shifts become open shifts; audit log and invitation emails are anonymised |
-| `update_my_display_name(full_name)`                                                                                                        | Own name; refused while the caller's active membership is `employee`                                                                                   |
-| `set_member_display_name(membership_id, full_name)`                                                                                        | Owner → managers/employees, manager → employees in scope; audited                                                                                      |
-| `set_my_avatar(path) → previous_path`                                                                                                      | Points the profile at an own object in the `avatars` bucket (null removes)                                                                             |
-| `submit_change_request` / `cancel_change_request` / `review_change_request`                                                                | Correction requests for restricted data (table `profile_change_requests`)                                                                              |
-| `list_orphaned_avatars(limit)`                                                                                                             | Service role only: unreferenced picture files for the retention job                                                                                    |
-| `export_my_data() → jsonb`                                                                                                                 | The caller's own data as JSON (RLS applies; no push tokens)                                                                                            |
-| `register_push_device(installation_id, expo_push_token, platform, app_version)` / `unregister_push_device(installation_id)`                | Store/remove this installation's push token for the caller (see NOTIFICATIONS.md)                                                                      |
+| Function                                                                                                                                   | Purpose                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `create_business(p_name, p_industry, p_street_address, p_postal_code, p_city, p_country_code = 'AT', p_timezone = 'Europe/Vienna') → uuid` | Creates the business and the caller's owner membership atomically                                                                                            |
+| `get_invitation(token) → (business_name, location_name, role, email, expires_at)`                                                          | Invite-link preview; callable signed out; empty for invalid/used/revoked/expired tokens                                                                      |
+| `create_invitation(business_id, email, role, location_id) → (invitation_id, token, expires_at)`                                            | Returns the raw token **once**; only its hash is stored                                                                                                      |
+| `accept_invitation(token, full_name?) → membership_id`                                                                                     | Email invitations: token **and** confirmed email equal to the invited one. QR / link: token, email verified by code in this session (`amr` = otp) and a name |
+| `create_link_invitation(business_id, location_id) → (invitation_id, token, expires_at)`                                                    | QR / link invitation: employee only, 24 h, single use, max 20 open per business; token returned **once**                                                     |
+| `preview_invitation(token) → (state, kind, business_name, location_name, role, email, expires_at)`                                         | Public preview with the reason a token can't be used: `valid`, `expired`, `revoked`, `used`, `not_found`                                                     |
+| `revoke_invitation(invitation_id)`                                                                                                         | Revokes a pending invitation                                                                                                                                 |
+| `save_shift(shift_id, schedule_id, membership_id, position_id, starts_at, ends_at, notes, breaks) → uuid`                                  | Creates/updates a shift and replaces its breaks atomically (null employee = open shift)                                                                      |
+| `publish_schedule(schedule_id) → timestamptz`                                                                                              | Validates a draft (active members, working time) and publishes; notifies employees                                                                           |
+| `confirm_pdf_import(import_id) → {created, duplicates, schedule_ids}`                                                                      | Turns approved import rows into **draft** shifts in one transaction; see PDF_IMPORT.md                                                                       |
+| `delete_my_account()`                                                                                                                      | Deletes the caller's account (re-auth in the app). Refuses for a sole owner. Shifts become open shifts; audit log and invitation emails are anonymised       |
+| `update_my_display_name(full_name)`                                                                                                        | Own name; refused while the caller's active membership is `employee`                                                                                         |
+| `set_member_display_name(membership_id, full_name)`                                                                                        | Owner → managers/employees, manager → employees in scope; audited                                                                                            |
+| `set_my_avatar(path) → previous_path`                                                                                                      | Points the profile at an own object in the `avatars` bucket (null removes)                                                                                   |
+| `submit_change_request` / `cancel_change_request` / `review_change_request`                                                                | Correction requests for restricted data (table `profile_change_requests`)                                                                                    |
+| `list_orphaned_avatars(limit)`                                                                                                             | Service role only: unreferenced picture files for the retention job                                                                                          |
+| `export_my_data() → jsonb`                                                                                                                 | The caller's own data as JSON (RLS applies; no push tokens)                                                                                                  |
+| `register_push_device(installation_id, expo_push_token, platform, app_version)` / `unregister_push_device(installation_id)`                | Store/remove this installation's push token for the caller (see NOTIFICATIONS.md)                                                                            |
 
 Service-role only (used by the `send-push` Edge Function): `enqueue_shift_reminders`,
 `claim_push_batch`, `complete_push_batch`, `pending_push_receipts`, `record_push_receipts`,

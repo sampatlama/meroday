@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
+import { sendEmailCode } from '@/features/auth/api/authApi';
+
 import type { AppSupabaseClient } from '@/shared/lib/supabase';
 import { createChunkedStorage, type AsyncStorageLike } from '@/shared/lib/chunkedStorage';
 import { errorKey } from '@/shared/lib/errors';
@@ -43,7 +45,7 @@ export function uniqueEmail(label: string): string {
   return `${label}.${Date.now()}.${counter}@example.test`;
 }
 
-export const PASSWORD = 'correct-horse-battery';
+export const PASSWORD = 'Correct-Horse-Battery-9';
 
 interface MailpitMessage {
   ID: string;
@@ -81,4 +83,44 @@ export async function expectErrorKey(promise: Promise<unknown>, key: string): Pr
   }
   expect(error).toBeDefined();
   expect(errorKey(error)).toBe(key);
+}
+
+/**
+ * Signs `client` in with the emailed one-time code, exactly like the QR onboarding page.
+ * Uses the six-digit code when the email template shows one (the project's OTP template);
+ * the local default template only has a link, whose token hash proves the same thing.
+ * Clears earlier mail for the address first so the newest email is read.
+ */
+export async function signInWithEmailCode(
+  client: AppSupabaseClient,
+  email: string,
+): Promise<{ userId: string; usedSixDigitCode: boolean }> {
+  const base = process.env.IT_MAILPIT_URL!;
+  await fetch(`${base}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`, {
+    method: 'DELETE',
+  });
+  // The app's own call (same options as the QR onboarding page).
+  await sendEmailCode(client, email, { locale: 'en' });
+  const body = await waitForEmail(email);
+  const tokenHash = /[?&]token=([a-z0-9_]+)/.exec(body)?.[1];
+  const type = /[?&]type=([a-z]+)/.exec(body)?.[1] as 'magiclink' | 'signup' | undefined;
+  if (tokenHash && type) {
+    const { data, error: verifyError } = await client.auth.verifyOtp({
+      token_hash: tokenHash,
+      type,
+    });
+    if (verifyError) throw verifyError;
+    return { userId: data.user!.id, usedSixDigitCode: false };
+  }
+  // Code-only template: the first standalone six-digit number in the plain-text part.
+  const text = body.split('\n<')[0] ?? body;
+  const code = /(?:^|\D)(\d{6})(?:\D|$)/.exec(text)?.[1];
+  if (!code) throw new Error(`No code or link in the email to ${email}`);
+  const { data, error: verifyError } = await client.auth.verifyOtp({
+    email,
+    token: code,
+    type: 'email',
+  });
+  if (verifyError) throw verifyError;
+  return { userId: data.user!.id, usedSixDigitCode: true };
 }

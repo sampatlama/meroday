@@ -69,7 +69,7 @@ describe('signUp', () => {
       .mockResolvedValue({ data: { session: null, user: { id: 'u' } }, error: null });
     const result = await signUp(
       fakeClient({ signUp: authSignUp }),
-      { fullName: 'Anna Huber', email: 'anna@example.at', password: 'correct-horse' },
+      { fullName: 'Anna Huber', email: 'anna@example.at', password: 'Correct-Horse-9' },
       { emailRedirectTo: 'meroday://auth-callback', locale: 'de' },
     );
     const options = authSignUp.mock.calls[0][0].options;

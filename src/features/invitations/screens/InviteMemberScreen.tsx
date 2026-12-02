@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { z } from 'zod';
@@ -18,6 +18,7 @@ import {
   OptionList,
   Screen,
   ScreenHeader,
+  SegmentedControl,
   TextField,
 } from '@/shared/components';
 import { useTranslation, type TranslationKey } from '@/shared/i18n';
@@ -26,16 +27,25 @@ import { queryKeys } from '@/shared/lib/queryClient';
 import { requireSupabase } from '@/shared/lib/supabase';
 import { spacing } from '@/shared/theme';
 
-import { createInvitation, type CreatedInvitation, type InvitableRole } from '../api/invitationApi';
+import {
+  createInvitation,
+  createLinkInvitation,
+  type CreatedInvitation,
+  type InvitableRole,
+} from '../api/invitationApi';
 import { buildInviteLink } from '../domain/inviteLink';
+import { useQrInvitationStore } from '../store/qrInvitationStore';
+
+type InviteMethod = 'email' | 'qr';
 
 const ALL = '__all__';
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email('validation.email'));
 
 /**
  * Owners invite managers or employees; managers invite employees to their location.
- * The role/location choices shown here are convenience only; `create_invitation`
- * enforces the same rules on the server.
+ * Two methods: by email (bound to one address) or by QR code / link (employee only, the
+ * employee enters and verifies their own email). The choices shown here are convenience
+ * only; `create_invitation` / `create_link_invitation` enforce the rules on the server.
  */
 export function InviteMemberScreen() {
   const { t, locale } = useTranslation();
@@ -49,6 +59,9 @@ export function InviteMemberScreen() {
   const [locationId, setLocationId] = useState<string>(membership?.locationId ?? ALL);
   const [emailError, setEmailError] = useState<string | undefined>();
   const [created, setCreated] = useState<(CreatedInvitation & { email: string }) | null>(null);
+  const params = useLocalSearchParams<{ method?: string }>();
+  const [method, setMethod] = useState<InviteMethod>(params.method === 'qr' ? 'qr' : 'email');
+  const setQrInvitation = useQrInvitationStore((s) => s.set);
 
   const locations = useQuery({
     queryKey: queryKeys.locations([businessId]),
@@ -62,6 +75,22 @@ export function InviteMemberScreen() {
     onSuccess: (result, input) => {
       setCreated({ ...result, email: input.email });
       void queryClient.invalidateQueries({ queryKey: queryKeys.invitations(businessId) });
+    },
+  });
+
+  const qrMutation = useMutation({
+    mutationFn: (input: { locationId: string | null }) =>
+      createLinkInvitation(requireSupabase(), { businessId, ...input }),
+    onSuccess: (result, input) => {
+      setQrInvitation({
+        ...result,
+        businessId,
+        businessName: membership?.businessName ?? '',
+        locationId: input.locationId,
+        locationName: locations.data?.find((l) => l.id === input.locationId)?.name ?? null,
+      });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.invitations(businessId) });
+      router.replace('/invite-qr');
     },
   });
 
@@ -131,6 +160,64 @@ export function InviteMemberScreen() {
     );
   }
 
+  // QR invitations are always for employees, who belong to one location.
+  const qrLocation =
+    locationId !== ALL && locationOptions.some((o) => o.value === locationId)
+      ? locationId
+      : (locationOptions[0]?.value ?? null);
+
+  const methodPicker = (
+    <SegmentedControl<InviteMethod>
+      testID="invite-method"
+      accessibilityLabel={t('invitations.inviteTitle')}
+      value={method}
+      onChange={setMethod}
+      options={[
+        { value: 'email', label: t('invitations.methodEmail') },
+        { value: 'qr', label: t('invitations.methodQr') },
+      ]}
+    />
+  );
+
+  if (method === 'qr') {
+    return (
+      <Screen edges={['bottom']} testID="screen-invite-member">
+        <ScreenHeader title={t('invitations.inviteTitle')} subtitle={t('invitations.qrIntro')} />
+        {methodPicker}
+        {qrMutation.isError ? (
+          <Notice tone="danger" message={t(errorKey(qrMutation.error))} testID="invite-qr-error" />
+        ) : null}
+        <View style={styles.group}>
+          <AppText variant="label" tone="secondary">
+            {t('invitations.role')}
+          </AppText>
+          <AppText>{t('invitations.qrRole')}</AppText>
+        </View>
+        <View style={styles.group}>
+          <AppText variant="label" tone="secondary">
+            {t('invitations.location')}
+          </AppText>
+          <OptionList<string>
+            testID="invite-qr-location"
+            accessibilityLabel={t('invitations.location')}
+            value={qrLocation ?? ''}
+            onChange={setLocationId}
+            options={locationOptions}
+          />
+        </View>
+        <Button
+          testID="invite-qr-generate"
+          label={t('invitations.qrCreate')}
+          icon="qr-code-outline"
+          onPress={() => qrMutation.mutate({ locationId: qrLocation })}
+          loading={qrMutation.isPending}
+          disabled={!qrLocation}
+          fullWidth
+        />
+      </Screen>
+    );
+  }
+
   const submit = () => {
     const parsed = emailSchema.safeParse(email);
     if (!parsed.success) {
@@ -151,6 +238,7 @@ export function InviteMemberScreen() {
         title={t('invitations.inviteTitle')}
         subtitle={t('invitations.inviteSubtitle')}
       />
+      {methodPicker}
       {mutation.isError ? (
         <Notice tone="danger" message={t(errorKey(mutation.error))} testID="invite-error" />
       ) : null}

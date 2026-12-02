@@ -56,7 +56,43 @@ Level Security, and every action is authorised again by the database.
 5. **Signed in:** "Accept" calls `accept_invitation`. The server checks the token, expiry (7 days),
    single use, and that the account's **confirmed** email equals the invited email.
    A different account sees "signed in as X, invitation is for Y" and can switch accounts.
-6. Pending invitations are listed in Team and can be revoked.
+6. Pending invitations are listed in Team and can be revoked. **Team → All invitations** lists
+   pending, accepted, expired and revoked invitations of both kinds.
+
+### QR / link invitations (employees only)
+
+For hiring without knowing the person's email in advance.
+
+1. **Team → Invite → QR code**: an owner (any location) or a manager (own locations) picks a
+   location. `create_link_invitation` creates an **employee-only**, single-use invitation valid
+   for **24 hours** and returns the token once (only its hash is stored). At most 20 open QR
+   invitations per business.
+2. The QR screen (`/invite-qr`) shows the business, the code, its status, a countdown and
+   validity, and offers copy link, share, download PNG/SVG and print (web), "New QR code"
+   (revokes the old one first) and revoke. The token lives only in memory on that device, so
+   after a reload the manager creates a new code. Status is polled, so the manager sees when
+   someone joined.
+3. The code encodes `<EXPO_PUBLIC_WEB_URL>/invite?token=…` (https, opens in any phone browser
+   without the app). On web the current origin is the fallback.
+4. The employee opens the public `/invite` page. `preview_invitation` shows the business,
+   location and expiry, or a clear reason: expired, revoked, already used, not found.
+5. The employee enters **their own email**, and `signInWithOtp` sends the project's six-digit
+   code. It is sent for new and existing addresses alike, so the page never reveals whether an
+   address has an account before it is verified.
+6. `verifyOtp` signs them in. That session's `amr` claim is `otp`, which proves they own the address.
+7. Then the page branches:
+   - the account is already active in another business: explained, no way to join with it;
+   - it is already a member of this business: link to the dashboard;
+   - a new account (created by the code): choose display name and password;
+   - an existing account without a business: choose display name.
+8. `accept_invitation(token, name)` requires, for link invitations, a confirmed email **and** an
+   `otp` session (a password sign-up is not enough, even where sign-ups are auto-confirmed),
+   and a name. It creates the employee membership and consumes the invitation. The app then
+   opens the employee dashboard.
+
+`signInWithOtp` with `shouldCreateUser` creates an **unconfirmed** auth user when the code is
+requested; it can't sign in or access anything until the code is verified, and it has no
+membership until `accept_invitation` succeeds.
 
 Employees can't invite anyone, and nobody can add themselves to a business. There is no
 client INSERT on memberships.

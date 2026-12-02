@@ -149,8 +149,8 @@ describe('invitation workflow', () => {
       membership: { role: 'manager', businessId: biz.businessId, locationId: biz.locationId },
     });
 
-    // Single use: the link is now dead, even for the same user.
-    await expectErrorKey(acceptInvitation(manager.client, inv.token), 'errors.invitationInvalid');
+    // Single use: the link is now dead, even for the same user, and says why.
+    await expectErrorKey(acceptInvitation(manager.client, inv.token), 'errors.invitationUsed');
     expect(await previewInvitation(appClient(), inv.token)).toBeNull();
 
     // The new manager can invite employees to their location, but not managers.
@@ -234,7 +234,7 @@ describe('invitation workflow', () => {
     await revokeInvitation(owner.client, inv.invitationId);
     const invitee = appClient();
     await signUp(invitee, { fullName: 'R', email, password: PASSWORD }, { locale: 'en' });
-    await expectErrorKey(acceptInvitation(invitee, inv.token), 'errors.invitationInvalid');
+    await expectErrorKey(acceptInvitation(invitee, inv.token), 'errors.invitationRevoked');
   });
 
   it('outsiders cannot invite themselves into a business', async () => {
