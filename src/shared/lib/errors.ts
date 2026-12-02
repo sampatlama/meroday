@@ -75,6 +75,7 @@ export function errorKey(error: unknown): TranslationKey {
   if (message.includes('within the schedule week')) return 'errors.outsideWeek';
   if (code === '23P01') return 'errors.overlap';
   if (message.includes('already a member')) return 'errors.alreadyMember';
+  if (message.includes('only owner of a business')) return 'errors.soleOwner';
   if (code && code in AUTH_CODES) return AUTH_CODES[code] as TranslationKey;
   if (code && code in POSTGRES_CODES) return POSTGRES_CODES[code] as TranslationKey;
   if (

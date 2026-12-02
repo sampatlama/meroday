@@ -434,6 +434,30 @@ export const de: Translations = {
     locationsHint: 'Arbeitsorte ansehen und hinzufügen',
     catalog: 'Abteilungen & Positionen',
     catalogHint: 'Team gruppieren und Tätigkeiten festlegen',
+    account: 'Konto & Datenschutz',
+    accountHint: 'Daten exportieren, Konto löschen',
+  },
+  account: {
+    exportHeading: 'Deine Daten',
+    exportTitle: 'Meine Meroday-Daten',
+    exportBody:
+      'Lade eine Kopie der personenbezogenen Daten herunter, die Meroday über dich speichert: Konto, Mitgliedschaften, Schichten, Benachrichtigungen und Geräte.',
+    exportAction: 'Meine Daten exportieren',
+    deleteHeading: 'Konto löschen',
+    deleteBody:
+      'Löscht dein Konto und deine personenbezogenen Daten dauerhaft. Deine Schichten bleiben als offene Schichten im Dienstplan, damit dein Team keine Lücken hat. Das kann nicht rückgängig gemacht werden.',
+    deleteOwnerNote:
+      'Bist du die einzige Inhaber:in eines Betriebs, kann das Konto noch nicht gelöscht werden. Kontaktiere uns, um die Inhaberschaft zu übertragen oder den Betrieb zu schließen.',
+    passwordLabel: 'Passwort',
+    passwordHelp: 'Gib dein Passwort ein, um zu bestätigen, dass du es bist.',
+    deleteAction: 'Mein Konto löschen',
+    deleteFinalWarning:
+      'Letzter Schritt: Dein Konto wird dauerhaft gelöscht. Tippe erneut zum Bestätigen.',
+    deleteConfirm: 'Ja, endgültig löschen',
+    cancel: 'Abbrechen',
+    privacyPolicy: 'Datenschutzerklärung',
+    terms: 'Nutzungsbedingungen',
+    imprint: 'Impressum',
   },
   notifications: {
     title: 'Benachrichtigungen',
@@ -566,6 +590,8 @@ export const de: Translations = {
     invalidData: 'Einige Angaben sind ungültig.',
     invitationInvalid: 'Diese Einladung ist ungültig, abgelaufen oder wurde bereits verwendet.',
     alreadyMember: 'Du bist bereits Mitglied dieses Betriebs.',
+    soleOwner:
+      'Du bist die einzige Inhaber:in eines Betriebs. Kontaktiere uns, um die Inhaberschaft zu übertragen oder den Betrieb zu schließen.',
     network: 'Keine Verbindung. Prüfe dein Internet und versuche es erneut.',
     unknown: 'Etwas ist schiefgelaufen. Bitte versuche es erneut.',
     importDuplicate: 'Dieses PDF wurde für diesen Standort bereits importiert.',

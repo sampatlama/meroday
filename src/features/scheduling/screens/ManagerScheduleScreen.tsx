@@ -82,6 +82,8 @@ export function ManagerScheduleScreen() {
       setJustPublished(true);
       await queryClient.invalidateQueries({ queryKey: queryKeys.allSchedules });
     },
+    // The server may have published even though the call failed: show the real state.
+    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.allSchedules }),
   });
 
   const ensureScheduleId = async (): Promise<string> => {

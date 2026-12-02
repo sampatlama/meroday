@@ -20,6 +20,10 @@ describe('errorKey', () => {
       { code: '23505', message: 'you are already a member of this business' },
       'errors.alreadyMember',
     ],
+    [
+      { code: '23514', message: 'you are the only owner of a business; transfer ownership first' },
+      'errors.soleOwner',
+    ],
     [{ name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 }, 'errors.network'],
     [new TypeError('Network request failed'), 'errors.network'],
     [{ message: 'something unexpected' }, 'errors.unknown'],

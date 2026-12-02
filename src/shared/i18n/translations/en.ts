@@ -429,6 +429,30 @@ export const en = {
     locationsHint: 'Add and view workplaces',
     catalog: 'Departments & positions',
     catalogHint: 'Group your team and define roles',
+    account: 'Account & privacy',
+    accountHint: 'Export your data, delete your account',
+  },
+  account: {
+    exportHeading: 'Your data',
+    exportTitle: 'My Meroday data',
+    exportBody:
+      'Download a copy of the personal data Meroday holds about you: your account, memberships, shifts, notifications and devices.',
+    exportAction: 'Export my data',
+    deleteHeading: 'Delete account',
+    deleteBody:
+      'Deletes your account and your personal data permanently. Your shifts stay in the schedule as open shifts so your team is not left with gaps. This cannot be undone.',
+    deleteOwnerNote:
+      'If you are the only owner of a business, the account cannot be deleted yet. Contact us to transfer ownership or close the business.',
+    passwordLabel: 'Password',
+    passwordHelp: 'Enter your password to confirm it is you.',
+    deleteAction: 'Delete my account',
+    deleteFinalWarning:
+      'Last step: your account will be deleted permanently. Tap again to confirm.',
+    deleteConfirm: 'Yes, delete permanently',
+    cancel: 'Cancel',
+    privacyPolicy: 'Privacy policy',
+    terms: 'Terms of use',
+    imprint: 'Imprint',
   },
   dev: {
     sectionTitle: 'Developer tools',
@@ -503,6 +527,8 @@ export const en = {
     invalidData: 'Some details are not valid.',
     invitationInvalid: 'This invitation is invalid, has expired or was already used.',
     alreadyMember: 'You are already a member of this business.',
+    soleOwner:
+      'You are the only owner of a business. Contact us to transfer ownership or close the business.',
     network: 'No connection. Check your internet and try again.',
     unknown: 'Something went wrong. Please try again.',
     importDuplicate: 'This PDF has already been imported for this location.',

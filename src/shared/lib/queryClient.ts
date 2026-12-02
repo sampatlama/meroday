@@ -1,7 +1,17 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+
+import { errorKey } from './errors';
+import { captureError } from './monitoring';
+
+/** Only errors the app cannot explain to the user are reported; expected ones are not. */
+function reportIfUnexpected(error: unknown): void {
+  if (errorKey(error) === 'errors.unknown') captureError(error);
+}
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
+    queryCache: new QueryCache({ onError: reportIfUnexpected }),
+    mutationCache: new MutationCache({ onError: reportIfUnexpected }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,

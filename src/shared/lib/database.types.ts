@@ -1108,7 +1108,9 @@ export type Database = {
           token: string;
         }[];
       };
+      delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       enqueue_shift_reminders: { Args: { p_now?: string }; Returns: number };
+      export_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
       get_invitation: {
         Args: { p_token: string };
         Returns: {

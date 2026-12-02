@@ -68,28 +68,40 @@ Deno.serve(async (req) => {
     .eq('id', importId)
     .maybeSingle();
   if (visibleError || !visible) return json({ error: 'not_found' }, 404);
-  if (!['uploaded', 'failed'].includes(visible.status)) {
-    return json({ error: 'already_processed', status: visible.status }, 409);
-  }
+  // A run that died mid-way leaves the import in 'processing'; after this long it may be retried.
+  const STALE_PROCESSING_MS = 10 * 60 * 1000;
+  const staleBefore = new Date(Date.now() - STALE_PROCESSING_MS).toISOString();
 
   // From here on: trusted server-side work with the service role.
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
   const fail = async (code: string, message: string, details: Record<string, unknown> = {}) => {
-    await admin
-      .from('pdf_imports')
-      .update({
-        status: 'failed',
-        error_details: { code, message, ...details },
-        processed_at: new Date().toISOString(),
-      })
-      .eq('id', importId);
+    try {
+      await admin
+        .from('pdf_imports')
+        .update({
+          status: 'failed',
+          error_details: { code, message, ...details },
+          processed_at: new Date().toISOString(),
+        })
+        .eq('id', importId);
+    } catch (e) {
+      // Still answer the caller; the stale-processing rule lets the import be retried.
+      console.error('could not record import failure', e);
+    }
     return json({ status: 'failed', error: code, message, ...details }, 422);
   };
 
-  await admin
+  // Atomic claim: only one concurrent request can move the import into 'processing'.
+  const { data: claimed, error: claimError } = await admin
     .from('pdf_imports')
     .update({ status: 'processing', error_details: null })
-    .eq('id', importId);
+    .eq('id', importId)
+    .or(`status.in.(uploaded,failed),and(status.eq.processing,updated_at.lt.${staleBefore})`)
+    .select('id');
+  if (claimError) return json({ error: 'processing_error' }, 500);
+  if (!claimed || claimed.length === 0) {
+    return json({ error: 'already_processed', status: visible.status }, 409);
+  }
 
   try {
     const { data: blob, error: downloadError } = await admin.storage
