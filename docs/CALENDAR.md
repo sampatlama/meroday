@@ -52,3 +52,18 @@ shifts across DST changes keep their real length on devices in any time zone.
 
 `app.json` registers the `expo-calendar` config plugin (iOS usage text) and Android
 `READ_CALENDAR`/`WRITE_CALENDAR`. A new development build is required after adding the module.
+
+## Calendar feed (web and any calendar app)
+
+The browser cannot write to a device calendar, so employees can subscribe to a private iCal
+feed instead.
+
+- Table `calendar_feeds` holds one row per user with the SHA-256 hash of a random secret.
+  The secret is returned once by `create_calendar_feed()` and cannot be read again; creating
+  a new link replaces the old one, `revoke_calendar_feed()` turns it off.
+- Edge Function `calendar-feed` (`GET ?t=<secret>`) is deployed **without** the JWT check
+  (`--no-verify-jwt`, and `functions.calendar-feed.verify_jwt: false` in `supabase/config.jsonc`)
+  because calendar apps cannot send a login. It serves the user's own released shifts from
+  14 days back to 120 days ahead, cancelled shifts as `STATUS:CANCELLED`, never cached.
+- UI: `CalendarFeedCard` on the calendar screen when device calendars are unavailable (web).
+- Tests: `supabase/functions/_shared/calendar/deno-tests/ics.deno.ts`.
