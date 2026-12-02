@@ -78,6 +78,7 @@
     "prettier": "^3.10.1",
     "supabase": "^3.4.0",
     "typescript": "~6.0.3",
-    "unpdf": "^2.2.3"
+    "unpdf": "^2.2.3",
+    "wrangler": "^4.170.0"
   }
 }
