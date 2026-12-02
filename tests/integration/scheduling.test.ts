@@ -244,7 +244,13 @@ describe('manager scheduling workflow', () => {
       .eq('type', 'schedule_published');
     expect(notes).toEqual([expect.objectContaining({ title: 'Dienstplan veröffentlicht' })]);
 
-    await expectErrorKey(publishSchedule(owner.client, scheduleId), 'errors.alreadyPublished');
+    // Retrying (e.g. after a lost response) is a success and must not notify twice.
+    await expect(publishSchedule(owner.client, scheduleId)).resolves.toEqual(expect.any(String));
+    const { data: after } = await employee.client
+      .from('notifications')
+      .select('id')
+      .eq('type', 'schedule_published');
+    expect(after).toHaveLength(1);
   });
 
   it('updates a published shift and tells the employee what changed', async () => {

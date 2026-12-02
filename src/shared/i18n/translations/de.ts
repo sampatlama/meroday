@@ -434,6 +434,30 @@ export const de: Translations = {
     locationsHint: 'Arbeitsorte ansehen und hinzufügen',
     catalog: 'Abteilungen & Positionen',
     catalogHint: 'Team gruppieren und Tätigkeiten festlegen',
+    account: 'Konto & Datenschutz',
+    accountHint: 'Daten exportieren, Konto löschen',
+  },
+  account: {
+    exportHeading: 'Deine Daten',
+    exportTitle: 'Meine Meroday-Daten',
+    exportBody:
+      'Lade eine Kopie der personenbezogenen Daten herunter, die Meroday über dich speichert: Konto, Mitgliedschaften, Schichten, Benachrichtigungen und Geräte.',
+    exportAction: 'Meine Daten exportieren',
+    deleteHeading: 'Konto löschen',
+    deleteBody:
+      'Löscht dein Konto und deine personenbezogenen Daten dauerhaft. Deine Schichten bleiben als offene Schichten im Dienstplan, damit dein Team keine Lücken hat. Das kann nicht rückgängig gemacht werden.',
+    deleteOwnerNote:
+      'Bist du die einzige Inhaber:in eines Betriebs, mache zuerst ein anderes Mitglied im Tab „Team“ zum Inhaber. Um den ganzen Betrieb zu schließen, kontaktiere uns.',
+    passwordLabel: 'Passwort',
+    passwordHelp: 'Gib dein Passwort ein, um zu bestätigen, dass du es bist.',
+    deleteAction: 'Mein Konto löschen',
+    deleteFinalWarning:
+      'Letzter Schritt: Dein Konto wird dauerhaft gelöscht. Tippe erneut zum Bestätigen.',
+    deleteConfirm: 'Ja, endgültig löschen',
+    cancel: 'Abbrechen',
+    privacyPolicy: 'Datenschutzerklärung',
+    terms: 'Nutzungsbedingungen',
+    imprint: 'Impressum',
   },
   notifications: {
     title: 'Benachrichtigungen',
@@ -557,6 +581,8 @@ export const de: Translations = {
     emailTaken: 'Für diese E-Mail-Adresse gibt es bereits ein Konto. Melde dich stattdessen an.',
     weakPassword: 'Dieses Passwort ist zu schwach. Wähle ein längeres.',
     rateLimited: 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.',
+    emailRateLimited:
+      'Wir haben vorübergehend zu viele E-Mails versendet. Bitte versuche es in etwa einer Stunde erneut oder kontaktiere den Support, falls das häufiger passiert.',
     linkExpired: 'Dieser Link ist abgelaufen oder wurde bereits verwendet.',
     linkOtherDevice: 'Öffne den Link auf demselben Gerät, auf dem du ihn angefordert hast.',
     sessionExpired: 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.',
@@ -566,6 +592,8 @@ export const de: Translations = {
     invalidData: 'Einige Angaben sind ungültig.',
     invitationInvalid: 'Diese Einladung ist ungültig, abgelaufen oder wurde bereits verwendet.',
     alreadyMember: 'Du bist bereits Mitglied dieses Betriebs.',
+    soleOwner:
+      'Du bist die einzige Inhaber:in eines Betriebs. Mache zuerst ein anderes Mitglied im Tab „Team“ zum Inhaber oder kontaktiere uns, um den Betrieb zu schließen.',
     network: 'Keine Verbindung. Prüfe dein Internet und versuche es erneut.',
     unknown: 'Etwas ist schiefgelaufen. Bitte versuche es erneut.',
     importDuplicate: 'Dieses PDF wurde für diesen Standort bereits importiert.',
@@ -689,6 +717,10 @@ export const de: Translations = {
     noResultsTitle: 'Keine Treffer',
     noResultsMessage: 'Niemand passt zu „{{query}}“.',
     onlyYouTitle: 'Bisher nur du',
+    makeOwner: 'Zum Inhaber machen',
+    makeOwnerConfirm:
+      '{{name}} zum Inhaber machen? Inhaber können das gesamte Unternehmen, alle Standorte, Rollen und Einstellungen verwalten. Du bleibst Inhaber.',
+    makeOwnerAction: 'Zum Inhaber machen',
     onlyYouMessage: 'Lade Manager:innen und Mitarbeiter:innen ein, um gemeinsam zu planen.',
   },
   locations: {

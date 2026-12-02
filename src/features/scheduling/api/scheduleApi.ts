@@ -180,8 +180,16 @@ export async function publishSchedule(
   scheduleId: string,
 ): Promise<string> {
   const { data, error } = await client.rpc('publish_schedule', { p_schedule_id: scheduleId });
-  if (error) throw error;
-  return data;
+  if (!error) return data;
+  // The response may have been lost after the server committed (network drop), or the
+  // manager retried: if the schedule is in fact published, that is a success, not an error.
+  const { data: current } = await client
+    .from('schedules')
+    .select('status, published_at')
+    .eq('id', scheduleId)
+    .maybeSingle();
+  if (current?.status === 'published' && current.published_at) return current.published_at;
+  throw error;
 }
 
 type MemberRow = {

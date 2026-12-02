@@ -5,18 +5,27 @@ import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useAppAccess } from '@/features/auth/hooks/useAppAccess';
-import { initializeAuth } from '@/features/auth/store/sessionStore';
+import { initializeAuth, useSessionStore } from '@/features/auth/store/sessionStore';
 import { useActiveBusinessStore } from '@/features/businesses/store/activeBusinessStore';
 import { usePendingInviteStore } from '@/features/invitations/store/pendingInviteStore';
 import { usePushNotificationsBridge } from '@/features/notifications';
 import { ErrorState, Screen } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
+import { initMonitoring, setMonitoringUser, wrapRoot } from '@/shared/lib/monitoring';
 import { createQueryClient } from '@/shared/lib/queryClient';
 import { supabase } from '@/shared/lib/supabase';
 import { colors } from '@/shared/theme';
 
-export default function RootLayout() {
+// Must run before the first render so startup crashes are reported.
+initMonitoring();
+
+function RootLayout() {
   const [queryClient] = useState(createQueryClient);
+
+  useEffect(
+    () => useSessionStore.subscribe((state) => setMonitoringUser(state.session?.user.id ?? null)),
+    [],
+  );
 
   useEffect(() => {
     void useActiveBusinessStore.getState().hydrate();
@@ -35,6 +44,8 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+export default wrapRoot(RootLayout);
 
 /**
  * Which areas are reachable is derived from `useAppAccess`, i.e. from the session and the
@@ -97,6 +108,7 @@ function RootNavigator() {
       </Stack.Protected>
 
       <Stack.Protected guard={manager || employee}>
+        <Stack.Screen name="account" options={modalHeader(t('profile.account'))} />
         <Stack.Screen
           name="notification-settings"
           options={modalHeader(t('notifications.title'))}

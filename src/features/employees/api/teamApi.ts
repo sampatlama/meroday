@@ -33,3 +33,19 @@ export async function fetchTeam(
     }))
     .sort((a, b) => order[a.role] - order[b.role] || a.fullName.localeCompare(b.fullName));
 }
+
+/**
+ * Makes an active member a co-owner. Authorization is enforced by RLS (only owners may update
+ * memberships) and the role-guard trigger; a write RLS rejects matches no row, which we report.
+ */
+export async function makeOwner(client: AppSupabaseClient, membershipId: string): Promise<void> {
+  const { data, error } = await client
+    .from('memberships')
+    .update({ role: 'owner' })
+    .eq('id', membershipId)
+    .select('id');
+  if (error) throw error;
+  if (!data || data.length === 0) {
+    throw Object.assign(new Error('not allowed to change this member'), { code: '42501' });
+  }
+}

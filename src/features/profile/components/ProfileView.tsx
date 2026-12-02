@@ -158,6 +158,14 @@ export function ProfileView() {
           }
           disabled={membership?.role !== 'employee'}
           testID="profile-calendar-export"
+          divider
+        />
+        <ListItem
+          title={t('profile.account')}
+          subtitle={t('profile.accountHint')}
+          leading={<Icon name="shield-checkmark-outline" size={22} />}
+          onPress={() => router.push('/account')}
+          testID="profile-account"
         />
       </Card>
 
