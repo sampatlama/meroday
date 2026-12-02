@@ -13,6 +13,7 @@ import {
   Card,
   ChipSelect,
   ErrorState,
+  IconButton,
   ListItem,
   LoadingState,
   Notice,
@@ -28,7 +29,14 @@ import { queryKeys } from '@/shared/lib/queryClient';
 import { requireSupabase } from '@/shared/lib/supabase';
 import { spacing } from '@/shared/theme';
 
-import { fetchImports, processImport, uploadRoster, type ImportStatus } from '../api/importApi';
+import {
+  deleteImport,
+  fetchImports,
+  processImport,
+  uploadRoster,
+  type ImportStatus,
+  type PdfImport,
+} from '../api/importApi';
 import { checkPdfFile } from '../domain/file';
 
 type Phase = 'idle' | 'checking' | 'uploading' | 'processing';
@@ -74,6 +82,14 @@ export function PdfImportScreen() {
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [problem, setProblem] = useState<TranslationKey | null>(null);
+  // Two taps to delete: the first arms the row, the second deletes the unfinished import.
+  const [armedId, setArmedId] = useState<string | null>(null);
+  const remove = useMutation({
+    mutationFn: (item: PdfImport) => deleteImport(requireSupabase(), item),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pdfImports', locationId] }),
+    onError: (error) => setProblem(errorKey(error)),
+    onSettled: () => setArmedId(null),
+  });
 
   const start = useMutation({
     mutationFn: async () => {
@@ -210,11 +226,33 @@ export function PdfImportScreen() {
                   .filter(Boolean)
                   .join(' · ')}
                 trailing={
-                  <View style={styles.badge}>
-                    <Badge
-                      label={t(`pdfImport.status_${item.status}`)}
-                      tone={STATUS_TONE[item.status]}
-                    />
+                  <View style={styles.trailing}>
+                    <View style={styles.badge}>
+                      <Badge
+                        label={t(`pdfImport.status_${item.status}`)}
+                        tone={STATUS_TONE[item.status]}
+                      />
+                    </View>
+                    {item.status === 'uploaded' || item.status === 'failed' ? (
+                      armedId === item.id ? (
+                        <Button
+                          testID={`import-delete-confirm-${item.id}`}
+                          label={t('pdfImport.deleteConfirm')}
+                          variant="danger"
+                          size="sm"
+                          loading={remove.isPending}
+                          onPress={() => remove.mutate(item)}
+                        />
+                      ) : (
+                        <IconButton
+                          testID={`import-delete-${item.id}`}
+                          icon="trash-outline"
+                          size="sm"
+                          accessibilityLabel={t('pdfImport.delete')}
+                          onPress={() => setArmedId(item.id)}
+                        />
+                      )
+                    ) : null}
                   </View>
                 }
                 onPress={() =>
@@ -234,6 +272,7 @@ const styles = StyleSheet.create({
   list: {
     paddingVertical: spacing.xs,
   },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   badge: {
     maxWidth: 140,
   },
