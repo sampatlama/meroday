@@ -581,6 +581,8 @@ export const de: Translations = {
     emailTaken: 'Für diese E-Mail-Adresse gibt es bereits ein Konto. Melde dich stattdessen an.',
     weakPassword: 'Dieses Passwort ist zu schwach. Wähle ein längeres.',
     rateLimited: 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.',
+    emailRateLimited:
+      'Wir haben vorübergehend zu viele E-Mails versendet. Bitte versuche es in etwa einer Stunde erneut oder kontaktiere den Support, falls das häufiger passiert.',
     linkExpired: 'Dieser Link ist abgelaufen oder wurde bereits verwendet.',
     linkOtherDevice: 'Öffne den Link auf demselben Gerät, auf dem du ihn angefordert hast.',
     sessionExpired: 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.',

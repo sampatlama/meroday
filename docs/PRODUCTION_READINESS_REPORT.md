@@ -60,12 +60,12 @@ status='published'` is blocked. Double publish is rejected, so no duplicate noti
 3. **PARTLY FIXED 2026-12-01 (client-side Sentry integration with privacy scrubbing; needs a Sentry account/DSN, a verified test crash, and edge-function monitoring) — No error monitoring** (no Sentry or equivalent in app or edge functions).
 4. **PARTLY FIXED 2026-12-01 (drafts in docs/legal/, need lawyer review, company details, in-app links and public URLs) — No privacy policy or terms of service**, and no in-app links to them. Required by both stores
    and by GDPR (employee personal data, push tokens, calendar access, uploaded PDFs).
-5. **No backup/recovery plan.** Nothing in docs about PITR/backups or a tested restore. Local
+5. **PARTLY FIXED 2026-12-02 (runbook in BACKUP_RECOVERY.md; production still has NO backups and PITR is off: needs the Pro plan + PITR add-on and a restore rehearsal) — No backup/recovery plan.** Nothing in docs about PITR/backups or a tested restore. Local
    backups exist only on this Mac.
-6. **Production Supabase is not deployed/configured:** no edge functions, no secrets
+6. **PARTLY FIXED 2026-12-02 (three functions deployed and reject unauthenticated calls; PUSH_DISPATCH_SECRET and PDF_RETENTION_SECRET set; cron jobs send-push (every minute) and pdf-retention (daily 03:15 UTC) installed 2026-12-02 and send-push verified returning 200; pdf-retention not yet observed (first run 03:15 UTC); OCR deferred) — Production Supabase is not deployed/configured:** no edge functions, no secrets
    (`PUSH_DISPATCH_SECRET`, `PDF_RETENTION_SECRET`, OCR key), no cron for `send-push`
    and `pdf-retention`. Without these there are no push notifications, no PDF import, and no PDF retention in production.
-7. **Hosted Auth settings unverified.** Local config has email confirmations **off**,
+7. **PARTLY FIXED 2026-12-02 (custom SMTP via Resend works, redirect URLs set; checklist in RELEASE.md; password rules, leaked-password protection, secure password change still to be set and verified in the dashboard) — Hosted Auth settings unverified.** Local config has email confirmations **off**,
    `secure_password_change` off, minimum password length 8 with no complexity rules. Production values
    must be set and checked; the cloud config has not been compared against `config.jsonc`.
 8. **Mobile testing not performed.** Android/iOS layouts, navigation, calendar permission prompts,
@@ -141,3 +141,15 @@ status='published'` is blocked. Double publish is rejected, so no duplicate noti
 20. **PARTLY FIXED 2026-12-02 (Team tab: owners can make a member a co-owner; closing a business is still a manual request) — No in-app ownership transfer and no in-app business closure.** A sole owner can now
     promote another member and then delete their own account. Still open: a "close business"
     flow (must also remove stored PDFs through the Storage API) and demoting/removing owners.
+
+## Found while testing business creation (2026-12-02)
+
+21. **FIXED 2026-12-02 — Sign-up failed on production.** First `429 over_email_send_rate_limit`
+    (built-in mail limit), then `500 unexpected_failure` because the Resend sender domain was not
+    verified. Resolved by verifying an owned domain in Resend; setup documented in RELEASE.md. The
+    app now shows a dedicated message for the email rate limit (`errors.emailRateLimited`).
+22. **Mail-limited sign-up still has no CAPTCHA or per-user throttle** on the client; add CAPTCHA
+    before public launch.
+23. **DEFERRED 2026-12-02 — Google Vision OCR for scanned PDFs.** Text PDFs already import; scanned
+    PDFs fail with `ocr_unavailable` until a key is set. Priority is now Google Sheets / XLSX / CSV
+    schedule import (not built yet), then OCR.

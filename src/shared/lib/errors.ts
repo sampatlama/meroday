@@ -17,7 +17,7 @@ const AUTH_CODES: Record<string, TranslationKey> = {
   user_already_exists: 'errors.emailTaken',
   email_exists: 'errors.emailTaken',
   weak_password: 'errors.weakPassword',
-  over_email_send_rate_limit: 'errors.rateLimited',
+  over_email_send_rate_limit: 'errors.emailRateLimited',
   over_request_rate_limit: 'errors.rateLimited',
   flow_state_not_found: 'errors.linkExpired',
   flow_state_expired: 'errors.linkExpired',

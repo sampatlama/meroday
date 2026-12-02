@@ -518,6 +518,8 @@ export const en = {
     emailTaken: 'An account with this email already exists. Sign in instead.',
     weakPassword: 'This password is too weak. Choose a longer one.',
     rateLimited: 'Too many attempts. Please wait a moment and try again.',
+    emailRateLimited:
+      'We have sent too many emails for now. Please try again in about an hour, or contact support if this keeps happening.',
     linkExpired: 'This link has expired or was already used.',
     linkOtherDevice: 'Open the link on the same device where you requested it.',
     sessionExpired: 'Your session has expired. Please sign in again.',
