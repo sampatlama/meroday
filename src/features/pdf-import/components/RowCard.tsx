@@ -6,7 +6,7 @@ import { colors, spacing } from '@/shared/theme';
 import { formatLongDate } from '@/shared/utils/datetime';
 
 import type { ImportRowRecord } from '../api/importApi';
-import { currentIssues, type RowIssue } from '../domain/review';
+import { currentIssues, rowDetails, type RowDetails, type RowIssue } from '../domain/review';
 
 type T = (key: TranslationKey, params?: TranslationParams) => string;
 
@@ -14,6 +14,24 @@ export function issueLabel(issue: RowIssue, t: T): string {
   const key = `importIssues.${issue.code}` as TranslationKey;
   const text = t(key);
   return text === key ? issue.code : text;
+}
+
+/** "Break 30 min · 14:00–14:30 · from bar gap and hours" */
+export function breakLabel(
+  row: { breakMinutes: number | null; breakStart?: string | null },
+  details: RowDetails,
+  t: T,
+): string {
+  if (row.breakMinutes === null) return `${t('shiftEditor.breaks')}: —`;
+  const parts = [t('shift.breakMinutes', { minutes: row.breakMinutes })];
+  if (row.breakStart && row.breakMinutes > 0) {
+    const [h, m] = row.breakStart.split(':').map(Number) as [number, number];
+    const end = (h * 60 + m + row.breakMinutes) % (24 * 60);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    parts.push(`${row.breakStart}–${pad(Math.floor(end / 60))}:${pad(end % 60)}`);
+  }
+  if (details.breakSource) parts.push(t(`pdfImport.breakSource_${details.breakSource}`));
+  return parts.join(' · ');
 }
 
 export interface RowCardProps {
@@ -32,6 +50,7 @@ export function RowCard({ row, memberName, readOnly, busy, onEdit, onDecide }: R
   const errors = issues.filter((i) => i.severity === 'error');
   const name = memberName(row.matchedMembershipId);
   const confidence = Math.round(row.confidence * 100);
+  const details = rowDetails(row.metadata);
 
   const statusBadge = {
     pending: <Badge label={t('pdfImport.pending')} tone="neutral" />,
@@ -69,21 +88,39 @@ export function RowCard({ row, memberName, readOnly, busy, onEdit, onDecide }: R
         {statusBadge}
       </View>
 
-      <AppText variant="bodyStrong">
-        {row.shiftDate ? formatLongDate(row.shiftDate, locale) : '—'} · {row.startTime ?? '--:--'}–
-        {row.endTime ?? '--:--'}
-      </AppText>
+      <View style={styles.when}>
+        {details.color ? (
+          <View
+            testID={`row-color-${row.rowIndex}`}
+            accessibilityLabel={t('pdfImport.barColor', { color: details.color })}
+            style={[styles.swatch, { backgroundColor: details.color }]}
+          />
+        ) : null}
+        <AppText variant="bodyStrong" style={styles.flex}>
+          {row.shiftDate ? formatLongDate(row.shiftDate, locale) : '—'} · {row.startTime ?? '--:--'}
+          –{row.endTime ?? '--:--'}
+        </AppText>
+      </View>
       <View style={styles.meta}>
-        <AppText variant="caption" tone="secondary">
-          {row.breakMinutes === null
-            ? `${t('shiftEditor.breaks')}: —`
-            : t('shift.breakMinutes', { minutes: row.breakMinutes })}
+        <AppText variant="caption" tone="secondary" style={styles.flex}>
+          {breakLabel(row, details, t)}
         </AppText>
         <Badge
           label={t('pdfImport.confidence', { value: confidence })}
           tone={confidence >= 85 ? 'success' : confidence >= 70 ? 'warning' : 'danger'}
         />
       </View>
+
+      {row.sourceText ? (
+        <AppText
+          variant="caption"
+          tone="muted"
+          numberOfLines={2}
+          testID={`row-source-${row.rowIndex}`}
+        >
+          {t('pdfImport.source', { text: row.sourceText })}
+        </AppText>
+      ) : null}
 
       {issues.length > 0 ? (
         <View style={styles.issues}>
@@ -155,6 +192,18 @@ export function RowCard({ row, memberName, readOnly, busy, onEdit, onDecide }: R
 }
 
 const styles = StyleSheet.create({
+  when: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  swatch: {
+    width: 12,
+    height: 12,
+    borderRadius: 3,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
   flex: {
     flex: 1,
   },

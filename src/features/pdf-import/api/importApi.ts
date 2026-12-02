@@ -15,6 +15,14 @@ const BUCKET = 'roster-imports';
 
 export type ImportStatus = 'uploaded' | 'processing' | 'needs_review' | 'completed' | 'failed';
 
+/** Document-level facts from the server (timeline rosters): never imported as shifts. */
+export interface ImportDocument {
+  notes?: string[];
+  staffList?: string[];
+  openingHours?: { date: string | null; open: string | null; close: string | null }[];
+  skippedPages?: { page: number; reason: string }[];
+}
+
 export interface PdfImport {
   id: string;
   businessId: string;
@@ -27,7 +35,13 @@ export interface PdfImport {
   weekStart: string | null;
   pageCount: number | null;
   errorCode: string | null;
-  summary: { rows?: number; matched?: number; unmatched?: number } | null;
+  summary: {
+    rows?: number;
+    matched?: number;
+    unmatched?: number;
+    layout?: string;
+    document?: ImportDocument | null;
+  } | null;
   createdAt: string;
   importedAt: string | null;
   fileDeleted: boolean;
@@ -156,6 +170,7 @@ export interface ImportRowRecord extends ReviewRow {
   sourceText: string | null;
   candidates: { membershipId: string; name: string; score: number }[];
   createdShiftId: string | null;
+  metadata: Record<string, unknown>;
 }
 
 type RowRecord = {
@@ -170,10 +185,12 @@ type RowRecord = {
   start_time: string | null;
   end_time: string | null;
   break_minutes: number | null;
+  break_start: string | null;
   confidence: number;
   review_status: RowStatus;
   validation_errors: RowIssue[];
   created_shift_id: string | null;
+  metadata: Record<string, unknown> | null;
 };
 
 export async function fetchImportRows(
@@ -183,7 +200,7 @@ export async function fetchImportRows(
   const { data, error } = await client
     .from('pdf_import_rows')
     .select(
-      'id, row_index, page, source_text, extracted_name, matched_membership_id, match_candidates, shift_date, start_time, end_time, break_minutes, confidence, review_status, validation_errors, created_shift_id',
+      'id, row_index, page, source_text, extracted_name, matched_membership_id, match_candidates, shift_date, start_time, end_time, break_minutes, break_start, confidence, review_status, validation_errors, created_shift_id, metadata',
     )
     .eq('import_id', importId)
     .order('row_index');
@@ -205,10 +222,12 @@ export async function fetchImportRows(
     startTime: r.start_time?.slice(0, 5) ?? null,
     endTime: r.end_time?.slice(0, 5) ?? null,
     breakMinutes: r.break_minutes,
+    breakStart: r.break_start?.slice(0, 5) ?? null,
     confidence: Number(r.confidence),
     reviewStatus: r.review_status,
     issues: r.validation_errors ?? [],
     createdShiftId: r.created_shift_id,
+    metadata: r.metadata ?? {},
   }));
 }
 
@@ -218,6 +237,7 @@ export interface RowPatch {
   startTime?: string | null;
   endTime?: string | null;
   breakMinutes?: number | null;
+  breakStart?: string | null;
   reviewStatus?: Exclude<RowStatus, 'imported'>;
 }
 
@@ -232,6 +252,7 @@ export async function updateImportRows(
     start_time?: string | null;
     end_time?: string | null;
     break_minutes?: number | null;
+    break_start?: string | null;
     review_status?: Exclude<RowStatus, 'imported'>;
   } = {};
   if ('matchedMembershipId' in patch) update.matched_membership_id = patch.matchedMembershipId;
@@ -239,6 +260,7 @@ export async function updateImportRows(
   if ('startTime' in patch) update.start_time = patch.startTime;
   if ('endTime' in patch) update.end_time = patch.endTime;
   if ('breakMinutes' in patch) update.break_minutes = patch.breakMinutes;
+  if ('breakStart' in patch) update.break_start = patch.breakStart;
   if ('reviewStatus' in patch) update.review_status = patch.reviewStatus;
   const { error } = await client
     .from('pdf_import_rows')
@@ -280,4 +302,26 @@ export async function deleteImport(client: AppSupabaseClient, item: PdfImport): 
   const { error } = await client.from('pdf_imports').delete().eq('id', item.id);
   if (error) throw error;
   await client.storage.from(BUCKET).remove([item.storagePath]);
+}
+
+/**
+ * Remembers a label printed on bars at this location that never names a working employee
+ * (e.g. a visiting manager). Future imports drop it silently; RLS limits this to managers.
+ */
+export async function ignoreRosterLabel(
+  client: AppSupabaseClient,
+  scope: { businessId: string; locationId: string; userId: string },
+  label: string,
+): Promise<void> {
+  const { error } = await client.from('roster_name_aliases').insert({
+    business_id: scope.businessId,
+    location_id: scope.locationId,
+    alias: label.trim(),
+    membership_id: null,
+    ignored: true,
+    source: 'manual',
+    created_by: scope.userId,
+  });
+  // Already ignored (unique per location): nothing to do.
+  if (error && error.code !== '23505') throw error;
 }

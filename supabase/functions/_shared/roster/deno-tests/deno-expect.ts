@@ -60,6 +60,13 @@ export function expect(actual: unknown) {
         (actual as unknown[]).includes(e),
         `expected ${JSON.stringify(actual)} to contain ${JSON.stringify(e)}`,
       ),
+    not: {
+      toContain: (e: unknown) =>
+        assert.ok(
+          !(actual as unknown[]).includes(e),
+          `expected ${JSON.stringify(actual)} not to contain ${JSON.stringify(e)}`,
+        ),
+    },
     toHaveLength: (n: number) => assert.strictEqual((actual as unknown[]).length, n),
     toBeLessThan: (n: number) => assert.ok((actual as number) < n, `${actual} < ${n}`),
     toBeLessThanOrEqual: (n: number) => assert.ok((actual as number) <= n, `${actual} <= ${n}`),

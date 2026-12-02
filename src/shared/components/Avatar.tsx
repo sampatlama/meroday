@@ -1,10 +1,11 @@
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { colors, radius } from '@/shared/theme';
 
 import { AppText } from './AppText';
 
-const SIZES = { sm: 36, md: 44, lg: 64 } as const;
+const SIZES = { sm: 36, md: 44, lg: 64, xl: 96 } as const;
 
 export function getInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -16,24 +17,39 @@ export function getInitials(name: string): string {
 export interface AvatarProps {
   name: string;
   size?: keyof typeof SIZES;
+  /** Profile picture URL; initials are shown when missing or when it fails to load. */
+  uri?: string | null;
+  testID?: string;
 }
 
-/** Initials avatar. Decorative: the name is always shown next to it as text. */
-export function Avatar({ name, size = 'md' }: AvatarProps) {
+/** Profile picture or initials. Decorative: the name is always shown next to it as text. */
+export function Avatar({ name, size = 'md', uri, testID }: AvatarProps) {
   const dimension = SIZES[size];
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const showImage = Boolean(uri) && failedUri !== uri;
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
+      testID={testID}
       style={[styles.base, { width: dimension, height: dimension }]}
     >
-      <AppText
-        variant={size === 'lg' ? 'heading' : 'label'}
-        tone="accent"
-        maxFontSizeMultiplier={1}
-      >
-        {getInitials(name)}
-      </AppText>
+      {showImage ? (
+        <Image
+          source={{ uri: uri! }}
+          style={{ width: dimension, height: dimension, borderRadius: dimension / 2 }}
+          onError={() => setFailedUri(uri ?? null)}
+          testID={testID ? `${testID}-image` : undefined}
+        />
+      ) : (
+        <AppText
+          variant={size === 'lg' || size === 'xl' ? 'heading' : 'label'}
+          tone="accent"
+          maxFontSizeMultiplier={1}
+        >
+          {getInitials(name)}
+        </AppText>
+      )}
     </View>
   );
 }
@@ -44,5 +60,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentSubtleStrong,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
 });

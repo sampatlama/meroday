@@ -85,6 +85,16 @@ export function nameScore(printed: string, registered: string): number {
   return Math.max(direct, swapped) * 0.95;
 }
 
+/**
+ * Best score of a printed name against a member's registered name and the aliases a manager
+ * confirmed for them ("Sam" → Sampat Lama). An exact alias counts as exact.
+ */
+export function memberScore(printed: string, member: Member): number {
+  const normalized = normalizeName(printed);
+  if (normalized && (member.aliases ?? []).some((a) => normalizeName(a) === normalized)) return 1;
+  return nameScore(printed, member.name);
+}
+
 export interface NameMatch {
   membershipId: string | null;
   score: number;
@@ -95,7 +105,7 @@ export interface NameMatch {
 
 export function matchName(printed: string, members: readonly Member[]): NameMatch {
   const scored = members
-    .map((m) => ({ membershipId: m.membershipId, name: m.name, score: nameScore(printed, m.name) }))
+    .map((m) => ({ membershipId: m.membershipId, name: m.name, score: memberScore(printed, m) }))
     .filter((c) => c.score >= 0.6)
     .sort((a, b) => b.score - a.score)
     .map((c) => ({ ...c, score: Math.round(c.score * 1000) / 1000 }));

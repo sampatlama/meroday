@@ -11,8 +11,8 @@ select is(
 
 select is(
   (select count(*)::int from pg_tables where schemaname = 'public'),
-  18,
-  'exactly the 18 application tables exist in public'
+  20,
+  'exactly the 20 application tables exist in public'
 );
 
 select is(
@@ -47,7 +47,7 @@ select is(
 );
 
 select ok(
-  not has_function_privilege('anon', 'public.accept_invitation(text)', 'EXECUTE')
+  not has_function_privilege('anon', 'public.accept_invitation(text, text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.create_business(text, public.business_industry, text, text, text, text, text)', 'EXECUTE'),
   'anon cannot call the RPC functions'
 );

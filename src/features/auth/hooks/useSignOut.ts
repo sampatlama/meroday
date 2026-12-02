@@ -4,7 +4,7 @@ import { usePendingInviteStore } from '@/features/invitations/store/pendingInvit
 import { unregisterThisDevice } from '@/features/notifications';
 import { requireSupabase } from '@/shared/lib/supabase';
 
-import { signOut } from '../api/authApi';
+import { signOut, signOutSessions } from '../api/authApi';
 
 /**
  * Signs out: unregisters this device from push, revokes the session and drops all cached
@@ -13,11 +13,13 @@ import { signOut } from '../api/authApi';
 export function useSignOut() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
+    /** 'local' = this device only (default); 'global' = every device, including this one. */
+    mutationFn: async (scope: 'local' | 'global' | void) => {
       const client = requireSupabase();
       // Stop pushes for this account on this device while the session is still valid.
       await unregisterThisDevice(client);
-      await signOut(client);
+      if (scope === 'global') await signOutSessions(client, 'global');
+      else await signOut(client);
     },
     onSuccess: () => {
       queryClient.clear();

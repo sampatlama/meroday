@@ -22,6 +22,10 @@ describe('errorKey', () => {
       'errors.alreadyMember',
     ],
     [
+      { code: '23505', message: 'this account already belongs to another business' },
+      'errors.alreadyInBusiness',
+    ],
+    [
       { code: '23514', message: 'you are the only owner of a business; transfer ownership first' },
       'errors.soleOwner',
     ],

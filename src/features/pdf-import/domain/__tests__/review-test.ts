@@ -4,6 +4,7 @@ import {
   bulkApprovable,
   currentIssues,
   parseTypedDate,
+  rowDetails,
   summarize,
   type ReviewRow,
 } from '../review';
@@ -159,5 +160,76 @@ describe('checkPdfFile', () => {
 describe('storagePath', () => {
   it('places files under business/location folders', () => {
     expect(storagePath('b', 'l', 'x')).toBe('b/l/x.pdf');
+  });
+});
+
+describe('break position', () => {
+  it('accepts a break inside the shift', () => {
+    expect(
+      blockingIssues(row({ startTime: '07:30', endTime: '16:30', breakStart: '14:00' })),
+    ).toEqual([]);
+  });
+
+  it('blocks a break that reaches past the end or starts before the shift', () => {
+    const codes = (over: Partial<ReviewRow>) => blockingIssues(row(over)).map((i) => i.code);
+    expect(codes({ startTime: '07:30', endTime: '16:30', breakStart: '16:15' })).toEqual([
+      'breakOutsideShift',
+    ]);
+    expect(codes({ startTime: '12:00', endTime: '18:30', breakStart: '11:00' })).toEqual([
+      'breakOutsideShift',
+    ]);
+  });
+
+  it('handles overnight shifts and breaks without a position', () => {
+    expect(
+      blockingIssues(row({ startTime: '22:00', endTime: '06:00', breakStart: '02:00' })),
+    ).toEqual([]);
+    expect(blockingIssues(row({ breakStart: null }))).toEqual([]);
+    expect(blockingIssues(row({ breakMinutes: 0, breakStart: '23:00' }))).toEqual([]);
+  });
+
+  it('replaces a stale stored breakOutsideShift with the fresh check', () => {
+    const fixed = row({
+      breakStart: '12:00',
+      issues: [{ code: 'breakOutsideShift', severity: 'error' }],
+    });
+    expect(currentIssues(fixed)).toEqual([]);
+  });
+});
+
+describe('rowDetails', () => {
+  it('reads timeline metadata', () => {
+    expect(
+      rowDetails({
+        importer: 'pdf-timeline',
+        color: '#FFFF00',
+        dayLabel: 'Di 3.11.',
+        printedDate: '2026-11-03',
+        printedHours: 8.5,
+        barTimes: { start: '07:30', end: '16:30' },
+        breakSource: 'barGapAndHours',
+        breakGaps: [{ start: '14:00', end: '14:30' }, { start: 1 }],
+        extraLabels: ['Arash Philipp'],
+        ignoredLabels: [],
+      }),
+    ).toEqual({
+      importer: 'pdf-timeline',
+      color: '#FFFF00',
+      dayLabel: 'Di 3.11.',
+      printedDate: '2026-11-03',
+      printedHours: 8.5,
+      barTimes: { start: '07:30', end: '16:30' },
+      breakSource: 'barGapAndHours',
+      breakGaps: [{ start: '14:00', end: '14:30' }],
+      extraLabels: ['Arash Philipp'],
+      ignoredLabels: [],
+    });
+  });
+
+  it('ignores missing or malformed values', () => {
+    expect(
+      rowDetails({ color: 'red; display:none', breakSource: 'magic', printedHours: '8' }),
+    ).toMatchObject({ color: null, breakSource: null, printedHours: null, extraLabels: [] });
+    expect(rowDetails(null).importer).toBeNull();
   });
 });

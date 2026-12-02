@@ -15,6 +15,7 @@ import {
   confirmImport,
   fetchImport,
   fetchImportRows,
+  ignoreRosterLabel,
   processImport,
   updateImportRows,
   uploadRoster,
@@ -208,5 +209,80 @@ describe('PDF roster import', () => {
       { reviewStatus: 'rejected' },
     );
     await expectErrorKey(confirmImport(owner, id), 'errors.importNotReviewed');
+  });
+});
+
+describe('PDF roster import: timeline plan (bars on a time axis)', () => {
+  let owner: AppSupabaseClient;
+  let ownerId: string;
+  let businessId: string;
+  let locationId: string;
+  let samuel: string;
+
+  beforeAll(async () => {
+    ({ client: owner, userId: ownerId } = await register('Timeline Owner'));
+    businessId = await createBusiness(owner, {
+      name: 'Imbiss Test GmbH',
+      industry: 'hospitality',
+      streetAddress: 'Hauptplatz 1',
+      postalCode: '9500',
+      city: 'Villach',
+      countryCode: 'AT',
+      timezone: 'Europe/Vienna',
+    });
+    locationId = (await createLocation(owner, businessId, { name: 'Filiale', address: '' })).id;
+    const email = uniqueEmail('pdf-timeline');
+    const inv = await createInvitation(owner, { businessId, email, role: 'employee', locationId });
+    samuel = await acceptInvitation((await register('Samuel Berg', email)).client, inv.token);
+  });
+
+  it('reads bars, breaks and the week from the file name, then learns a corrected name', async () => {
+    const id = await uploadRoster(owner, {
+      businessId,
+      locationId,
+      fileName: 'KW 45 FILIALE 26.pdf',
+      bytes: fixture('09-timeline-week.pdf'),
+    });
+    await processImport(owner, id);
+
+    const item = await fetchImport(owner, id);
+    expect(item).toMatchObject({ status: 'needs_review', weekStart: '2026-11-02', pageCount: 2 });
+    expect(item.summary).toMatchObject({ layout: 'timeline', rows: 15 });
+    expect(item.summary?.document?.openingHours).toHaveLength(7);
+    expect(item.summary?.document?.skippedPages).toEqual([{ page: 2, reason: 'blank' }]);
+
+    const rows = await fetchImportRows(owner, id);
+    const tuesday = rows.find((r) => r.shiftDate === '2026-11-03' && r.startTime === '07:30')!;
+    expect(tuesday).toMatchObject({ breakMinutes: 30, breakStart: '14:00', endTime: '16:30' });
+    expect(tuesday.metadata).toMatchObject({ importer: 'pdf-timeline', color: '#ffff00' });
+    // "Sam" is not a known name yet: unmatched, never guessed.
+    const sam = rows.find((r) => r.extractedName === 'Sam')!;
+    expect(sam.matchedMembershipId).toBeNull();
+
+    // The co-label can be ignored for this location.
+    await ignoreRosterLabel(owner, { businessId, locationId, userId: ownerId }, 'Gast Chef');
+    await ignoreRosterLabel(owner, { businessId, locationId, userId: ownerId }, 'gast chef');
+
+    // The manager picks the employee for "Sam" and approves; everything else is skipped.
+    await updateImportRows(owner, [sam.id], {
+      matchedMembershipId: samuel,
+      reviewStatus: 'approved',
+    });
+    await updateImportRows(
+      owner,
+      rows.filter((r) => r.id !== sam.id).map((r) => r.id),
+      { reviewStatus: 'rejected' },
+    );
+    expect((await confirmImport(owner, id)).created).toBe(1);
+
+    const { data: aliases } = await owner
+      .from('roster_name_aliases')
+      .select('alias, membership_id, ignored, source')
+      .eq('location_id', locationId)
+      .order('alias');
+    expect(aliases).toEqual([
+      { alias: 'Gast Chef', membership_id: null, ignored: true, source: 'manual' },
+      { alias: 'Sam', membership_id: samuel, ignored: false, source: 'learned' },
+    ]);
   });
 });

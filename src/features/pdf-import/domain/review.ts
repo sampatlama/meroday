@@ -20,6 +20,8 @@ export interface ReviewRow {
   startTime: string | null;
   endTime: string | null;
   breakMinutes: number | null;
+  /** HH:MM when the break position is known (from the PDF or set by the manager). */
+  breakStart?: string | null;
   confidence: number;
   reviewStatus: RowStatus;
   issues: RowIssue[];
@@ -32,6 +34,7 @@ const STRUCTURAL = new Set([
   'missingEnd',
   'zeroLength',
   'breakTooLong',
+  'breakOutsideShift',
 ]);
 
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -50,9 +53,62 @@ export function blockingIssues(row: Omit<ReviewRow, 'issues' | 'id' | 'rowIndex'
       let span = minutes(row.endTime) - minutes(row.startTime);
       if (span <= 0) span += 24 * 60;
       if ((row.breakMinutes ?? 0) >= span) issues.push({ code: 'breakTooLong', severity: 'error' });
+      if (row.breakStart && (row.breakMinutes ?? 0) > 0) {
+        const start = minutes(row.startTime);
+        let at = minutes(row.breakStart);
+        if (at < start) at += 24 * 60;
+        if (at + (row.breakMinutes ?? 0) > start + span) {
+          issues.push({ code: 'breakOutsideShift', severity: 'error' });
+        }
+      }
     }
   }
   return issues;
+}
+
+/** Facts about how a row was read, for display. Unknown or missing values become null. */
+export interface RowDetails {
+  importer: string | null;
+  /** Bar colour as drawn (#rrggbb). Has no meaning; shown so rows can be found in the PDF. */
+  color: string | null;
+  dayLabel: string | null;
+  printedDate: string | null;
+  printedHours: number | null;
+  barTimes: { start: string; end: string } | null;
+  breakSource: 'barGapAndHours' | 'hours' | 'barGap' | null;
+  breakGaps: { start: string; end: string }[];
+  extraLabels: string[];
+  ignoredLabels: string[];
+}
+
+const str = (v: unknown) => (typeof v === 'string' && v.length > 0 ? v : null);
+const strings = (v: unknown) =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+const span = (v: unknown) => {
+  const o = v as { start?: unknown; end?: unknown } | null;
+  return o && typeof o.start === 'string' && typeof o.end === 'string'
+    ? { start: o.start, end: o.end }
+    : null;
+};
+
+export function rowDetails(metadata: Record<string, unknown> | null | undefined): RowDetails {
+  const m = metadata ?? {};
+  const source = str(m.breakSource);
+  return {
+    importer: str(m.importer),
+    color: str(m.color) && /^#[0-9a-f]{6}$/i.test(m.color as string) ? (m.color as string) : null,
+    dayLabel: str(m.dayLabel),
+    printedDate: str(m.printedDate),
+    printedHours: typeof m.printedHours === 'number' ? m.printedHours : null,
+    barTimes: span(m.barTimes),
+    breakSource:
+      source === 'barGapAndHours' || source === 'hours' || source === 'barGap' ? source : null,
+    breakGaps: Array.isArray(m.breakGaps)
+      ? m.breakGaps.map(span).filter((g): g is { start: string; end: string } => g !== null)
+      : [],
+    extraLabels: strings(m.extraLabels),
+    ignoredLabels: strings(m.ignoredLabels),
+  };
 }
 
 /** Current issues: fresh blocking checks plus the extraction notes that still apply. */

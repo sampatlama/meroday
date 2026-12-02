@@ -74,6 +74,7 @@ those positions instead of relying on PDF table structure, which most PDFs don't
    back (`mergeWrappedLines`). Merged cells are detected when centered text spans several
    column centers.
 6. **Interpretation** (`interpret.ts`)
+   - **Timeline rosters** (`timeline.ts`, checked first): see [Timeline rosters](#timeline-rosters).
    - **Grid rosters**: a header row with weekdays/dates, one row per employee, one column per day.
    - **List rosters**: one shift per line (`Name  Mo 30.11.  08:00–16:00  Pause 30`), and block
      layouts where a bold name is followed by its shifts.
@@ -96,6 +97,51 @@ those positions instead of relying on PDF table structure, which most PDFs don't
    dates, merged cells, unusual cells lower it) × name score. Rows below 0.75 get `lowConfidence`.
    The import's confidence is the mean.
 
+## Timeline rosters
+
+Spreadsheet plans exported to PDF where every day has a half-hour axis and every shift is a
+coloured bar (the real Villach plans, `KW 45 VILLACH 26.pdf`). Text alone is not enough: the
+bars, their gaps and their positions carry the information. Verified facts this relies on:
+
+| What is printed                           | How it is read                                                                                      |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `Mo 2.11.` above a grey axis `6 30 7 30…` | One day section per axis row (≥ 12 numbers, ≥ 30 % of them `30`)                                    |
+| Coloured filled rectangles                | Shift bars. White fills and ~1 pt rectangles (cell borders) are ignored                             |
+| Two touching bars of different colour     | Two shifts in one row                                                                               |
+| Gap inside a same-colour bar, `P:` in it  | The break, positioned by the gap. `P:` may be missing; the gap is decisive                          |
+| Leading number (`8,5`, `7,25`)            | Paid hours: break = duration − paid hours. Must agree with the gap (±10 min), else `breakConflict`  |
+| `8:00-16:30` on the bar                   | Shift times (printed text wins over geometry)                                                       |
+| Bar without printed times                 | Times from the bar position, rounded to 15 min, `timesFromBar` warning                              |
+| `offen 9:00 bis 22:00` box                | Opening hours, stored in the import summary, never a shift                                          |
+| Text right of the axis                    | Staff list (summary only)                                                                           |
+| Text above the first day                  | Notes; `Urlaub …: Name MO-DO` produces `duringVacation` warnings                                    |
+| First name on a bar, more names after it  | The first name is the employee; the rest is an `extraLabel` warning unless ignored for the location |
+| Bar colour                                | Kept as row metadata only. Colours have no meaning                                                  |
+
+- **x → time** is calibrated per page from bars with printed times (only :00/:30 edges, since
+  a 7:45 shift is drawn from the 7:30 column). Columns are uneven and differ between weeks; the
+  axis labels are only a fallback (they are wrong at the right edge of real plans). Bars whose
+  drawn and printed times differ by more than 20 min get `barTimeMismatch`.
+- **Week and year** come from the file name (`KW 45 … 26`), else from the most common week of
+  the day labels. A printed date that does not fit the week (`So 12.11.` in week 45) is replaced
+  by week + weekday and flagged `dateConflict`.
+- **Blank pages** (no text, no bars) are skipped and listed in the summary. OCR is decided per
+  page, so a blank page never forces OCR.
+
+### Names: aliases and ignored labels
+
+`roster_name_aliases` (per location) holds nicknames (`Sam` → Sampat Lama, matched as exact) and
+labels to ignore (e.g. `Arash`, `Philipp`: a manager and the owner who appear on bars but have no
+shifts in that branch). Managers add ignored labels from the row editor ("Always ignore");
+nicknames are learned when a manager picks an employee for a row and it is imported. Automatic
+matches are never learned.
+
+### One shift structure for every importer
+
+`ExtractedRow` (in `_shared/roster/types.ts`) plus `metadata` is the normalised shift structure.
+An Excel or CSV importer must produce the same rows; review, validation and confirmation are
+then shared unchanged.
+
 ## Data model
 
 See [DATABASE.md](DATABASE.md#pdf_import_rows). Summary:
@@ -105,14 +151,18 @@ See [DATABASE.md](DATABASE.md#pdf_import_rows). Summary:
 - `pdf_import_rows` – one row per extracted shift: `extracted_name`, `matched_membership_id`,
   `match_candidates`, `shift_date`, `start_time`, `end_time`, `break_minutes`,
   `break_start/end`, `confidence`, `review_status` (`pending`/`approved`/`rejected`/`imported`),
-  `validation_errors`, `source_text`, `created_shift_id`.
+  `validation_errors`, `source_text`, `created_shift_id`, `metadata` (server-only).
+- `roster_name_aliases` – per-location nicknames and ignored labels.
 
 ## Review rules
 
 - Blocking errors (`unmatchedEmployee`, `missingDate`, `missingStart`, `missingEnd`, `zeroLength`,
   `breakTooLong`) are **recomputed by a database trigger on every change**; the app mirrors them
   only for instant feedback.
-- Managers can edit the employee, date, start, end and break, and set the review status. All other
+- Managers can edit the employee, date, start, end, break length and break start, and set the
+  review status. A break outside the shift is a blocking error (`breakOutsideShift`).
+- Each row shows the bar colour, the text it was read from, and where the break came from
+  (bar gap and hours / hours / bar gap only). All other
   columns (confidence, source text, candidates, `imported`) are not writable by the app.
 - Choosing an employee removes name doubts (`ambiguousName`, `fuzzyName`).
 - **Unmatched rows are never skipped silently**: every row must be approved or explicitly skipped
@@ -168,9 +218,14 @@ its reviewed rows are kept. It must be called on a schedule with the header
 | ------------------------------------------------- | ------------------------------------------------------- |
 | `_shared/roster/__tests__/parsers-test.ts` (Jest) | Dates, times, breaks, names, layout, interpretation     |
 | `_shared/roster/deno-tests/pdf-fixtures.deno.ts`  | All 8 PDF fixtures through the real pipeline (Deno)     |
-| `src/features/pdf-import/domain/__tests__`        | Review rules, typed dates, file checks                  |
+| `_shared/roster/deno-tests/pdf-timeline.deno.ts`  | Timeline plans: fixtures 09/10 and the real plans       |
+| `src/features/pdf-import/domain/__tests__`        | Review rules, typed dates, file checks, break position  |
+| `supabase/tests/database/150_pdf_timeline_import` | Metadata grants, break check, alias RLS and learning    |
 | `supabase/tests/database/120_pdf_import.test.sql` | RLS, grants, trigger, atomic confirm, duplicates        |
 | `tests/integration/pdf-import.test.ts`            | Upload → Edge Function → review → confirm (local stack) |
+
+**Real plans** (`tests/fixtures/pdf/private/`, with an `expected.json`) contain real names and
+are git-ignored; their tests run only where the files exist. See the README in that folder.
 
 Fixtures (all fictional people): text grid, scanned (rasterised), merged cells, multiple
 employees over two pages, different date formats, overnight shifts, missing breaks, ambiguous
@@ -179,8 +234,11 @@ names. The scanned fixture is tested with a simulated OCR provider.
 ## Limitations
 
 - **Heuristic parsing.** Rosters vary widely. Grid and list layouts are supported; free-form
-  layouts, rotated pages, multi-week tables, colour-coded shifts (meaning only in colour) and
-  shift codes (`F`, `S`, `N` without times) are not interpreted. Such rows appear with errors or
+  layouts, rotated pages, multi-week tables, shifts whose meaning is only in a colour, and
+  shift codes (`F`, `S`, `N` without times) are not interpreted. Timeline plans are supported
+  (see above).
+- **No vision-AI fallback yet.** Layouts that neither text nor bar analysis can read fail with
+  `no_shifts_found` or produce rows with errors for manual correction. Such rows appear with errors or
   not at all – the manager sees the original PDF and can correct or add shifts manually.
 - **Shift codes and positions** are not mapped; imported shifts have no position.
 - **Real OCR is untested in CI** (no credentials). The adapter is tested with a simulated

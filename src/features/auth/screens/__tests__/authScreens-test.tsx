@@ -23,6 +23,24 @@ jest.mock('@/shared/lib/supabase', () => {
       return mockAuth;
     },
     rpc: (...args: unknown[]) => mockRpc(...args),
+    // Own profile (name prefilled on the invitation screen).
+    from: () => ({
+      select: () => ({
+        eq: (_column: string, id: string) => ({
+          single: () =>
+            Promise.resolve({
+              data: {
+                id,
+                email: 'anna@example.at',
+                full_name: 'Anna Huber',
+                preferred_locale: 'en',
+                avatar_path: null,
+              },
+              error: null,
+            }),
+        }),
+      }),
+    }),
   };
   return { supabase: client, requireSupabase: () => client };
 });
@@ -158,10 +176,36 @@ describe('AcceptInvitationScreen', () => {
       session: { user: { id: 'u1', email: 'Anna@Example.at' } } as never,
     });
     await renderRouter(routes, { initialUrl: `/invite?token=${TOKEN}`, wrapper });
-    await fireEvent.press(await screen.findByTestId('invite-accept'));
+    await waitFor(() => expect(screen.getByTestId('invite-name')).toHaveDisplayValue('Anna Huber'));
+    await fireEvent.press(screen.getByTestId('invite-accept'));
     expect(await screen.findByTestId('screen-invite-accepted')).toBeOnTheScreen();
-    expect(mockRpc).toHaveBeenCalledWith('accept_invitation', { p_token: TOKEN });
+    expect(mockRpc).toHaveBeenCalledWith('accept_invitation', {
+      p_token: TOKEN,
+      p_full_name: 'Anna Huber',
+    });
     expect(usePendingInviteStore.getState().token).toBeNull();
+  });
+
+  it('lets the invitee choose their display name while accepting', async () => {
+    rpcRouter();
+    useSessionStore.setState({
+      status: 'signedIn',
+      session: { user: { id: 'u1', email: 'anna@example.at' } } as never,
+    });
+    await renderRouter(routes, { initialUrl: `/invite?token=${TOKEN}`, wrapper });
+    await waitFor(() => expect(screen.getByTestId('invite-name')).toHaveDisplayValue('Anna Huber'));
+    await fireEvent.changeText(screen.getByTestId('invite-name'), '   ');
+    await fireEvent.press(screen.getByTestId('invite-accept'));
+    expect(await screen.findByText('This field is required.')).toBeOnTheScreen();
+    expect(mockRpc).not.toHaveBeenCalledWith('accept_invitation', expect.anything());
+
+    await fireEvent.changeText(screen.getByTestId('invite-name'), '  Anna   Maria Huber ');
+    await fireEvent.press(screen.getByTestId('invite-accept'));
+    expect(await screen.findByTestId('screen-invite-accepted')).toBeOnTheScreen();
+    expect(mockRpc).toHaveBeenCalledWith('accept_invitation', {
+      p_token: TOKEN,
+      p_full_name: 'Anna Maria Huber',
+    });
   });
 
   it('keeps showing success after the route re-mounts (access changed on accept)', async () => {
@@ -196,7 +240,8 @@ describe('AcceptInvitationScreen', () => {
       session: { user: { id: 'u1', email: 'anna@example.at' } } as never,
     });
     await renderRouter(routes, { initialUrl: `/invite?token=${TOKEN}`, wrapper });
-    await fireEvent.press(await screen.findByTestId('invite-accept'));
+    await waitFor(() => expect(screen.getByTestId('invite-name')).toHaveDisplayValue('Anna Huber'));
+    await fireEvent.press(screen.getByTestId('invite-accept'));
     expect(await screen.findByTestId('invite-accept-error')).toHaveTextContent(
       /This invitation is invalid, has expired or was already used\./,
     );

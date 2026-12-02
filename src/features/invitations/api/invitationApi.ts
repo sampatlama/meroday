@@ -55,9 +55,19 @@ export async function previewInvitation(
   };
 }
 
-/** Returns the new (or reactivated) membership id. */
-export async function acceptInvitation(client: AppSupabaseClient, token: string): Promise<string> {
-  const { data, error } = await client.rpc('accept_invitation', { p_token: token });
+/**
+ * Returns the new (or reactivated) membership id. `fullName` is the name the invitee chooses
+ * while joining; employees cannot change it themselves afterwards.
+ */
+export async function acceptInvitation(
+  client: AppSupabaseClient,
+  token: string,
+  fullName?: string,
+): Promise<string> {
+  const { data, error } = await client.rpc('accept_invitation', {
+    p_token: token,
+    ...(fullName ? { p_full_name: fullName } : {}),
+  });
   if (error) throw error;
   return data;
 }

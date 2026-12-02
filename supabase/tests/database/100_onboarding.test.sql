@@ -4,6 +4,11 @@ begin;
 select plan(10);
 
 select tests.login_as('outsider');
+select throws_ok(
+  $$select public.create_business(p_name => 'X', p_industry => 'other', p_street_address => null,
+      p_postal_code => '!!', p_city => null)$$,
+  '23514', null, 'invalid postal codes are rejected'
+);
 select lives_ok(
   $$select set_config('tests.biz', public.create_business(
       p_name => '  Gasthaus Linde ', p_industry => 'hospitality',
@@ -15,11 +20,6 @@ select results_eq(
     from public.businesses where id = current_setting('tests.biz')::uuid$$,
   $$values ('Gasthaus Linde', 'hospitality', 'Lindengasse 5', '1070', 'Wien', 'AT', 'Europe/Vienna')$$,
   'profile is stored with Austria and Europe/Vienna defaults'
-);
-select throws_ok(
-  $$select public.create_business(p_name => 'X', p_industry => 'other', p_street_address => null,
-      p_postal_code => '!!', p_city => null)$$,
-  '23514', null, 'invalid postal codes are rejected'
 );
 select is(
   tests.row_count($$update public.businesses set industry = 'retail', city = 'Graz'

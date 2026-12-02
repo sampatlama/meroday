@@ -103,11 +103,11 @@ select throws_ok(
 
 -- Profiles and notifications
 select is(
-  tests.row_count($$update public.profiles set full_name = 'Renamed' where id = auth.uid()$$),
-  1, 'employee can update their own profile'
+  tests.row_count($$update public.profiles set preferred_locale = 'en' where id = auth.uid()$$),
+  1, 'employee can update their own language'
 );
 select is(
-  tests.row_count(format($$update public.profiles set full_name = 'Hacked' where id = %L$$, tests.id('owner_a'))),
+  tests.row_count(format($$update public.profiles set preferred_locale = 'en' where id = %L$$, tests.id('owner_a'))),
   0, 'employee cannot update someone else''s profile'
 );
 select throws_ok(

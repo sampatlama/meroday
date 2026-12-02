@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAppAccess } from '@/features/auth/hooks/useAppAccess';
@@ -8,7 +9,6 @@ import { useActiveBusinessStore } from '@/features/businesses/store/activeBusine
 import { DevToolsSection } from '@/features/dev-tools';
 import {
   AppText,
-  Avatar,
   Badge,
   Button,
   Card,
@@ -27,74 +27,162 @@ import { useLocaleStore, useTranslation } from '@/shared/i18n';
 import { errorKey } from '@/shared/lib/errors';
 import { colors, spacing } from '@/shared/theme';
 
-/** Profile screen shared by the manager and employee experiences. */
+import { AvatarEditor } from './AvatarEditor';
+import { EditNameSheet } from './EditNameSheet';
+import { EmploymentInfoSection } from './EmploymentInfoSection';
+import { canEditOwnName } from '../domain/permissions';
+import { useSetLanguage, useUpdateMyName } from '../hooks/useProfileActions';
+
+/**
+ * Account settings shared by the manager and employee experiences, in three parts:
+ * personal profile, employment information and account security.
+ * What is editable follows the role; the database enforces the same rules.
+ */
 export function ProfileView() {
   const { t } = useTranslation();
   const access = useAppAccess();
   const profile = useMyProfile();
   const signOut = useSignOut();
   const locale = useLocaleStore((s) => s.locale);
-  const setLocale = useLocaleStore((s) => s.setLocale);
+  const setLanguage = useSetLanguage();
+  const updateName = useUpdateMyName();
   const setPreferredBusiness = useActiveBusinessStore((s) => s.setPreferredBusiness);
+  const [editingName, setEditingName] = useState(false);
 
   const ready = access.kind === 'ready' ? access : null;
   const membership = ready?.membership;
+  const role = membership?.role ?? null;
   const name = profile.data?.fullName || profile.data?.email || '';
+  const nameEditable = canEditOwnName(role);
 
   return (
     <Screen testID="screen-profile">
       <ScreenHeader title={t('profile.title')} />
 
-      <Card>
-        <View style={styles.identity}>
+      {/* 1. Personal profile */}
+      <Section title={t('settings.personalTitle')}>
+        <Card padding="lg" style={styles.personalCard}>
           {profile.isPending ? (
-            <Skeleton width={64} height={64} radius={32} />
+            <View style={styles.center}>
+              <Skeleton width={96} height={96} radius={48} />
+            </View>
           ) : (
-            <Avatar name={name || '?'} size="lg" />
+            <AvatarEditor name={name} avatarPath={profile.data?.avatarPath ?? null} />
           )}
-          <View style={styles.identityText}>
-            <AppText variant="heading" testID="profile-name">
-              {name}
-            </AppText>
-            {profile.data?.email ? (
-              <AppText variant="caption" tone="secondary">
-                {profile.data.email}
+          <View style={styles.identity}>
+            <View style={styles.flex}>
+              <AppText variant="caption" tone="muted">
+                {t('settings.name')}
               </AppText>
-            ) : null}
-            {membership ? <Badge label={t(`roles.${membership.role}`)} tone="accent" /> : null}
+              <AppText variant="heading" testID="profile-name">
+                {name}
+              </AppText>
+            </View>
+            {nameEditable ? (
+              <Button
+                testID="profile-edit-name"
+                label={t('settings.editName')}
+                icon="create-outline"
+                variant="ghost"
+                size="sm"
+                disabled={!profile.data}
+                onPress={() => {
+                  updateName.reset();
+                  setEditingName(true);
+                }}
+              />
+            ) : (
+              <Icon name="lock-closed-outline" size={18} color={colors.textMuted} />
+            )}
           </View>
-        </View>
-      </Card>
+          {!nameEditable ? (
+            <AppText variant="caption" tone="secondary" testID="profile-name-locked">
+              {t('settings.nameLockedNote')}
+            </AppText>
+          ) : null}
+          {profile.data?.email ? (
+            <View>
+              <AppText variant="caption" tone="muted">
+                {t('settings.loginEmail')}
+              </AppText>
+              <AppText>{profile.data.email}</AppText>
+            </View>
+          ) : null}
+          {membership ? <Badge label={t(`roles.${membership.role}`)} tone="accent" /> : null}
+        </Card>
+
+        <AppText variant="label">{t('settings.language')}</AppText>
+        <SegmentedControl<SupportedLocale>
+          testID="language-control"
+          accessibilityLabel={t('settings.language')}
+          value={locale}
+          onChange={(value) => setLanguage.mutate(value)}
+          options={[
+            { value: 'de', label: t('languages.de') },
+            { value: 'en', label: t('languages.en') },
+          ]}
+        />
+        <AppText variant="caption" tone="muted">
+          {t('settings.languageNote')}
+        </AppText>
+        {setLanguage.isError ? (
+          <Notice tone="danger" message={t(errorKey(setLanguage.error))} />
+        ) : null}
+      </Section>
+
+      {/* 2. Employment information */}
+      {membership ? <EmploymentInfoSection membership={membership} /> : null}
 
       {membership ? (
         <Card padding="lg" style={styles.groupCard}>
+          {membership.role !== 'employee' ? (
+            <>
+              <ListItem
+                title={t('profile.locations')}
+                subtitle={membership.locationName ?? t('profile.locationsHint')}
+                leading={<Icon name="location-outline" size={22} />}
+                onPress={() => router.push('/locations')}
+                testID="profile-locations"
+                divider
+              />
+              <ListItem
+                title={t('profile.catalog')}
+                subtitle={t('profile.catalogHint')}
+                leading={<Icon name="pricetags-outline" size={22} />}
+                onPress={() => router.push('/catalog')}
+                testID="profile-catalog"
+                divider
+              />
+            </>
+          ) : null}
           <ListItem
-            title={t('profile.business')}
-            subtitle={membership.businessName}
-            leading={<Icon name="storefront-outline" size={22} />}
+            title={t('profile.notifications')}
+            subtitle={t('profile.notificationsHint')}
+            leading={<Icon name="notifications-outline" size={22} />}
+            onPress={() => router.push('/notification-settings')}
             divider
+            testID="profile-notifications"
           />
           <ListItem
-            title={membership.role === 'employee' ? t('profile.location') : t('profile.locations')}
+            title={t('profile.calendarExport')}
             subtitle={
               membership.role === 'employee'
-                ? (membership.locationName ?? '—')
-                : (membership.locationName ?? t('profile.locationsHint'))
+                ? t('profile.calendarExportHint')
+                : t('common.comingSoon')
             }
-            leading={<Icon name="location-outline" size={22} />}
-            onPress={membership.role === 'employee' ? undefined : () => router.push('/locations')}
-            testID="profile-locations"
-            divider={membership.role !== 'employee'}
+            leading={
+              <Icon
+                name="calendar-outline"
+                size={22}
+                color={membership.role === 'employee' ? undefined : colors.textMuted}
+              />
+            }
+            onPress={
+              membership.role === 'employee' ? () => router.push('/calendar-sync') : undefined
+            }
+            disabled={membership.role !== 'employee'}
+            testID="profile-calendar-export"
           />
-          {membership.role !== 'employee' ? (
-            <ListItem
-              title={t('profile.catalog')}
-              subtitle={t('profile.catalogHint')}
-              leading={<Icon name="pricetags-outline" size={22} />}
-              onPress={() => router.push('/catalog')}
-              testID="profile-catalog"
-            />
-          ) : null}
         </Card>
       ) : null}
 
@@ -117,84 +205,66 @@ export function ProfileView() {
         </Section>
       ) : null}
 
-      <Section title={t('profile.language')}>
-        <SegmentedControl<SupportedLocale>
-          testID="language-control"
-          accessibilityLabel={t('profile.language')}
-          value={locale}
-          onChange={setLocale}
-          options={[
-            { value: 'de', label: t('languages.de') },
-            { value: 'en', label: t('languages.en') },
-          ]}
+      {/* 3. Account security */}
+      <Section title={t('settings.securityTitle')}>
+        <Card padding="lg" style={styles.groupCard}>
+          <ListItem
+            title={t('profile.security')}
+            subtitle={t('profile.securityHint')}
+            leading={<Icon name="key-outline" size={22} />}
+            onPress={() => router.push('/security')}
+            divider
+            testID="profile-security"
+          />
+          <ListItem
+            title={t('profile.account')}
+            subtitle={t('profile.accountHint')}
+            leading={<Icon name="shield-checkmark-outline" size={22} />}
+            onPress={() => router.push('/account')}
+            testID="profile-account"
+          />
+        </Card>
+        {signOut.isError ? <Notice tone="danger" message={t(errorKey(signOut.error))} /> : null}
+        <Button
+          testID="sign-out"
+          label={t('profile.signOut')}
+          variant="danger"
+          icon="log-out-outline"
+          fullWidth
+          loading={signOut.isPending}
+          onPress={() => signOut.mutate()}
         />
       </Section>
 
-      <Card padding="lg" style={styles.groupCard}>
-        <ListItem
-          title={t('profile.notifications')}
-          subtitle={t('profile.notificationsHint')}
-          leading={<Icon name="notifications-outline" size={22} />}
-          onPress={() => router.push('/notification-settings')}
-          divider
-          testID="profile-notifications"
-        />
-        <ListItem
-          title={t('profile.calendarExport')}
-          subtitle={
-            membership?.role === 'employee'
-              ? t('profile.calendarExportHint')
-              : t('common.comingSoon')
-          }
-          leading={
-            <Icon
-              name="calendar-outline"
-              size={22}
-              color={membership?.role === 'employee' ? undefined : colors.textMuted}
-            />
-          }
-          onPress={
-            membership?.role === 'employee' ? () => router.push('/calendar-sync') : undefined
-          }
-          disabled={membership?.role !== 'employee'}
-          testID="profile-calendar-export"
-          divider
-        />
-        <ListItem
-          title={t('profile.account')}
-          subtitle={t('profile.accountHint')}
-          leading={<Icon name="shield-checkmark-outline" size={22} />}
-          onPress={() => router.push('/account')}
-          testID="profile-account"
-        />
-      </Card>
-
-      {signOut.isError ? <Notice tone="danger" message={t(errorKey(signOut.error))} /> : null}
-      <Button
-        testID="sign-out"
-        label={t('profile.signOut')}
-        variant="danger"
-        icon="log-out-outline"
-        fullWidth
-        loading={signOut.isPending}
-        onPress={() => signOut.mutate()}
-      />
-
       <DevToolsSection />
+
+      {nameEditable ? (
+        <EditNameSheet
+          visible={editingName}
+          title={t('settings.editName')}
+          initialName={profile.data?.fullName ?? ''}
+          saving={updateName.isPending}
+          error={updateName.error}
+          onSubmit={(fullName) =>
+            updateName.mutate(fullName, { onSuccess: () => setEditingName(false) })
+          }
+          onClose={() => setEditingName(false)}
+        />
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  center: { alignItems: 'center' },
+  personalCard: { gap: spacing.sm },
   identity: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.lg,
+    gap: spacing.md,
+    marginTop: spacing.md,
   },
-  identityText: {
-    flex: 1,
-    gap: spacing.xs,
-  },
+  flex: { flex: 1 },
   groupCard: {
     paddingVertical: spacing.xs,
   },

@@ -29,7 +29,7 @@
     "test:integration": "jest -c jest.integration.config.js",
     "functions:check": "cd supabase/functions && deno check --config process-pdf-import/deno.json process-pdf-import/index.ts && deno check --config pdf-retention/deno.json pdf-retention/index.ts && deno check --config send-push/deno.json send-push/index.ts",
     "fixtures:pdf": "node scripts/generate-pdf-fixtures.mjs",
-    "test:pdf": "cd supabase/functions && deno test --config process-pdf-import/deno.json --allow-read _shared/roster/deno-tests/pdf-fixtures.deno.ts"
+    "test:pdf": "cd supabase/functions && deno test --config process-pdf-import/deno.json --allow-read _shared/roster/deno-tests/pdf-fixtures.deno.ts _shared/roster/deno-tests/pdf-timeline.deno.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -44,6 +44,8 @@
     "expo-device": "~58.0.5",
     "expo-document-picker": "~58.0.5",
     "expo-font": "~58.0.12",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
     "expo-notifications": "~58.1.10",

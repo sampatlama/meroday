@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AuthLayout } from '@/features/auth/components/AuthLayout';
+import { useMyProfile } from '@/features/auth/hooks/useMyProfile';
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { useActiveBusinessStore } from '@/features/businesses/store/activeBusinessStore';
+import { displayNameSchema } from '@/features/profile/domain/displayName';
 import {
   AppText,
   Badge,
@@ -16,8 +18,9 @@ import {
   ErrorState,
   LoadingState,
   Notice,
+  TextField,
 } from '@/shared/components';
-import { useTranslation } from '@/shared/i18n';
+import { useTranslation, type TranslationKey } from '@/shared/i18n';
 import { errorKey } from '@/shared/lib/errors';
 import { queryKeys } from '@/shared/lib/queryClient';
 import { requireSupabase } from '@/shared/lib/supabase';
@@ -48,6 +51,11 @@ export function AcceptInvitationScreen() {
   const setAccepted = usePendingInviteStore((s) => s.setAccepted);
   const setPreferredBusiness = useActiveBusinessStore((s) => s.setPreferredBusiness);
   const signOut = useSignOut();
+  const profile = useMyProfile();
+  // The invitee chooses their display name here; as an employee they cannot change it later.
+  const [fullName, setFullName] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const nameValue = fullName ?? profile.data?.fullName ?? '';
 
   const preview = useQuery({
     queryKey: queryKeys.invitationPreview(token),
@@ -61,12 +69,13 @@ export function AcceptInvitationScreen() {
   }, [validFormat, preview.data, token, setPendingToken]);
 
   const accept = useMutation({
-    mutationFn: () => acceptInvitation(requireSupabase(), token),
+    mutationFn: (name: string) => acceptInvitation(requireSupabase(), token, name),
     onSuccess: async (membershipId) => {
       // Record success first: refreshing memberships re-mounts this route.
       setAccepted({ token, businessName: preview.data?.businessName ?? '' });
       setPendingToken(null);
       const userId = session?.user.id ?? '';
+      await queryClient.invalidateQueries({ queryKey: queryKeys.profile(userId) });
       await queryClient.invalidateQueries({ queryKey: queryKeys.memberships(userId) });
       const memberships = queryClient.getQueryData<{ id: string; businessId: string }[]>(
         queryKeys.memberships(userId),
@@ -192,14 +201,39 @@ export function AcceptInvitationScreen() {
           />
         </>
       ) : emailMatches ? (
-        <Button
-          testID="invite-accept"
-          label={t('invitations.accept')}
-          icon="checkmark"
-          fullWidth
-          loading={accept.isPending}
-          onPress={() => accept.mutate()}
-        />
+        <>
+          <TextField
+            testID="invite-name"
+            label={t('invitations.nameLabel')}
+            helperText={t('invitations.nameHelp')}
+            value={nameValue}
+            onChangeText={(v) => {
+              setFullName(v);
+              setNameError(null);
+            }}
+            autoCapitalize="words"
+            autoComplete="name"
+            textContentType="name"
+            maxLength={200}
+            errorText={nameError ? t(nameError as TranslationKey) : undefined}
+          />
+          <Button
+            testID="invite-accept"
+            label={t('invitations.accept')}
+            icon="checkmark"
+            fullWidth
+            loading={accept.isPending}
+            disabled={profile.isPending}
+            onPress={() => {
+              const parsed = displayNameSchema.safeParse(nameValue);
+              if (!parsed.success) {
+                setNameError(parsed.error.issues[0]?.message ?? 'validation.required');
+                return;
+              }
+              accept.mutate(parsed.data);
+            }}
+          />
+        </>
       ) : (
         <>
           <Notice

@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
   });
   const { data: visible, error: visibleError } = await userClient
     .from('pdf_imports')
-    .select('id, business_id, location_id, storage_path, status')
+    .select('id, business_id, location_id, storage_path, status, original_filename')
     .eq('id', importId)
     .maybeSingle();
   if (visibleError || !visible) return json({ error: 'not_found' }, 404);
@@ -142,11 +142,26 @@ Deno.serve(async (req) => {
       .eq('business_id', visible.business_id)
       .eq('status', 'active');
     if (membersError) throw membersError;
+    // Names this location's rosters use: nicknames ("Sam") and labels to ignore.
+    const { data: aliasRows, error: aliasError } = await admin
+      .from('roster_name_aliases')
+      .select('alias, membership_id, ignored')
+      .eq('location_id', visible.location_id);
+    if (aliasError) throw aliasError;
+    const aliasesOf = new Map<string, string[]>();
+    const ignoredLabels: string[] = [];
+    for (const a of aliasRows ?? []) {
+      if (a.ignored) ignoredLabels.push(a.alias);
+      else if (a.membership_id)
+        aliasesOf.set(a.membership_id, [...(aliasesOf.get(a.membership_id) ?? []), a.alias]);
+    }
+
     const members: Member[] = (memberRows ?? []).map((m) => {
       const profile = m.profile as unknown as { full_name: string; email: string | null } | null;
       return {
         membershipId: m.id,
         name: profile?.full_name || profile?.email?.split('@')[0] || '',
+        aliases: aliasesOf.get(m.id) ?? [],
       };
     });
 
@@ -154,6 +169,8 @@ Deno.serve(async (req) => {
       members,
       reference: viennaToday(),
       ocr: ocrProviderFromEnv(env),
+      filename: visible.original_filename,
+      ignoredLabels,
     });
     const { parsed } = result;
     if (parsed.rows.length === 0) {
@@ -188,6 +205,8 @@ Deno.serve(async (req) => {
         break_end: r.breakEnd,
         confidence: r.confidence,
         validation_errors: r.issues,
+        // The automatic match is remembered so a manager's correction can be learned as an alias.
+        metadata: { ...r.metadata, autoMatchedMembershipId: r.matchedMembershipId },
       })),
     );
     if (insertError) throw insertError;
@@ -199,6 +218,7 @@ Deno.serve(async (req) => {
       matched: parsed.rows.filter((r) => r.matchedMembershipId).length,
       unmatched: parsed.rows.filter((r) => !r.matchedMembershipId).length,
       issues: parsed.issues,
+      document: parsed.document ?? null,
       ocrProvider: result.method === 'ocr' ? 'configured' : null,
     };
     await admin

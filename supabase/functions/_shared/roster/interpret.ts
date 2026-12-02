@@ -1,8 +1,18 @@
 import { addDays, detectWeekStart, isoWeekday, parseDate, weekdayFromText } from './dates.ts';
 import { groupLines, overlapRatio } from './layout.ts';
 import { looksLikeName, matchName, type NameMatch } from './names.ts';
+import { isTimelineRoster, parseTimeline } from './timeline.ts';
 import { isOffDayText, parseBreak, parseTimeRanges, type ParsedBreak } from './times.ts';
-import type { Cell, ExtractedRow, Line, Member, PageText, ParseResult, RowIssue } from './types.ts';
+import type {
+  Cell,
+  ExtractedRow,
+  Line,
+  Member,
+  PageText,
+  ParseResult,
+  RowIssue,
+  RowMetadata,
+} from './types.ts';
 
 /**
  * Turns positioned roster text into reviewable shift rows.
@@ -12,6 +22,8 @@ import type { Cell, ExtractedRow, Line, Member, PageText, ParseResult, RowIssue 
  *    the shift(s) of that day ("08:00-16:30 P30", "frei", "22-6").
  *  - LIST: one shift per line ("Mo 01.12.2026  Anna Huber  08:00–16:30  Pause 30") or an
  *    employee heading followed by lines with dates and times.
+ *  - TIMELINE: one section per day with a half-hour axis and coloured shift bars
+ *    (see timeline.ts). Detected first, because its text alone looks like a list.
  *
  * Nothing here is trusted: every row carries a confidence and issues for the reviewer.
  */
@@ -20,6 +32,10 @@ export interface ParseOptions {
   members: readonly Member[];
   /** The processing date (YYYY-MM-DD), used to infer missing years. */
   reference: string;
+  /** Original file name; may carry the week and year ("KW 45 VILLACH 26.pdf"). */
+  filename?: string | null;
+  /** Labels on shift bars that never name a working employee (managed per business). */
+  ignoredLabels?: readonly string[];
 }
 
 interface RawRow {
@@ -35,6 +51,7 @@ interface RawRow {
   brk: ParsedBreak | null;
   textConfidence: number;
   extraIssues: RowIssue[];
+  metadata?: RowMetadata;
 }
 
 interface Column {
@@ -355,8 +372,20 @@ function parseList(
 const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
 export function parseRoster(pages: readonly PageText[], options: ParseOptions): ParseResult {
-  const lines = pages.flatMap((p) => groupLines(p));
   const ocr = pages.some((p) => p.source === 'ocr');
+  if (isTimelineRoster(pages)) {
+    const timeline = parseTimeline(pages, options);
+    return finalize(timeline.rows, options, {
+      layout: 'timeline',
+      weekStart: timeline.weekStart,
+      ocr,
+      documentIssues: timeline.issues,
+      document: timeline.document,
+    });
+  }
+
+  const contentPages = pages.filter((p) => p.kind !== 'blank');
+  const lines = contentPages.flatMap((p) => groupLines(p));
 
   // Header rows: at least three weekday/date cells.
   const headerIndexes = new Set<number>();
@@ -387,6 +416,41 @@ export function parseRoster(pages: readonly PageText[], options: ParseOptions): 
       ? parseGrid(lines, headerIndexes, context)
       : parseList(lines, context, options.members, cache);
 
+  const documentIssues: RowIssue[] = [];
+  if (layout === 'grid' && !weekStart && raw.some((r) => !r.date)) {
+    documentIssues.push({ code: 'weekUnknown', severity: 'warning' });
+  }
+  const blank = pages.filter((p) => p.kind === 'blank').map((p) => p.pageNumber);
+  if (blank.length > 0) documentIssues.push({ code: 'blankPagesSkipped', severity: 'info' });
+  return finalize(
+    raw.map((r) => ({ ...r, metadata: { importer: `pdf-${layout}`, ...(r.metadata ?? {}) } })),
+    options,
+    {
+      layout,
+      weekStart,
+      ocr,
+      documentIssues,
+      document: { layout, skippedPages: blank.map((page) => ({ page, reason: 'blank' })) },
+      cache,
+    },
+  );
+}
+
+/** Name matching, issues and confidence: identical for every layout (and importer). */
+function finalize(
+  raw: readonly RawRow[],
+  options: ParseOptions,
+  context: {
+    layout: ParseResult['layout'];
+    weekStart: string | null;
+    ocr: boolean;
+    documentIssues: RowIssue[];
+    document: Record<string, unknown>;
+    cache?: Map<string, NameMatch>;
+  },
+): ParseResult {
+  const { ocr } = context;
+  const cache = context.cache ?? new Map<string, NameMatch>();
   const seen = new Set<string>();
   const rows: ExtractedRow[] = raw.map((r, rowIndex) => {
     const issues: RowIssue[] = [...r.dateIssues, ...r.extraIssues];
@@ -412,7 +476,8 @@ export function parseRoster(pages: readonly PageText[], options: ParseOptions): 
         span += 24 * 60;
         issues.push({ code: 'overnight', severity: 'info' });
       }
-      if (!r.brk && span > 6 * 60) issues.push({ code: 'missingBreak', severity: 'warning' });
+      if (!r.brk && span > 6 * 60 && !issues.some((i) => i.code === 'breakMarkWithoutBreak'))
+        issues.push({ code: 'missingBreak', severity: 'warning' });
       if (r.brk && r.brk.minutes >= span) issues.push({ code: 'breakTooLong', severity: 'error' });
     }
     if (ocr) issues.push({ code: 'ocrSource', severity: 'info' });
@@ -446,13 +511,17 @@ export function parseRoster(pages: readonly PageText[], options: ParseOptions): 
       breakEnd: r.brk?.end ?? null,
       confidence: rounded,
       issues,
+      metadata: r.metadata ?? {},
     };
   });
 
-  const documentIssues: RowIssue[] = [];
+  const documentIssues = [...context.documentIssues];
   if (rows.length === 0) documentIssues.push({ code: 'noShiftsFound', severity: 'error' });
-  if (layout === 'grid' && !weekStart && rows.some((r) => !r.shiftDate)) {
-    documentIssues.push({ code: 'weekUnknown', severity: 'warning' });
-  }
-  return { layout: rows.length > 0 ? layout : 'unknown', weekStart, rows, issues: documentIssues };
+  return {
+    layout: rows.length > 0 ? context.layout : 'unknown',
+    weekStart: context.weekStart,
+    rows,
+    issues: documentIssues,
+    document: context.document,
+  };
 }
