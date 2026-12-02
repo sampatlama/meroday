@@ -469,8 +469,7 @@ export const en = {
       'Download a copy of the personal data Meroday holds about you: your account, memberships, shifts, notifications and devices.',
     exportAction: 'Export my data',
     deleteHeading: 'Delete account',
-    deleteBody:
-      'Deletes your account and your personal data permanently. Your shifts stay in the schedule as open shifts so your team is not left with gaps. This cannot be undone.',
+    deleteBody: 'Your account and personal data are deleted for good. This cannot be undone.',
     deleteOwnerNote:
       'If you are the only owner of a business, first make another member an owner in the Team tab. To close the whole business, contact us.',
     passwordLabel: 'Password',
@@ -484,14 +483,17 @@ export const en = {
     terms: 'Terms of use',
     imprint: 'Imprint',
     whatHappensHeading: 'What happens when you delete your account',
+    readDetails: 'Read what happens',
+    hideDetails: 'Hide details',
+    readFirst: 'Read the details above to continue',
+    agreeRead: 'I have read this and want to delete my account',
     deletedList:
-      'Deleted: your login, name, email address, profile picture, language, devices, notifications, correction requests and employment details (phone, employee number, contract).',
+      'What we delete\nYour login, name, email, profile photo and language, your devices and notifications, your correction requests, and your employment details (phone, employee number, contract).',
     keptList:
-      'Kept by your employer without your name: shifts in current and upcoming schedules stay as open shifts, and the change history keeps what changed but not who you are. Your employer may have to keep its own payroll and working-time records outside Meroday by law.',
-    signOutNote: 'You are signed out on every device immediately.',
-    backupNote: 'Copies in encrypted backups are overwritten automatically within 7 days.',
-    employmentNote:
-      'Deleting your account is not a resignation. Talk to your employer about ending your employment.',
+      'What stays\nYour shifts stay in the schedule as open shifts, so your team has no gaps. The change history keeps what changed, but not your name. Your employer may be legally required to keep its own payroll and working-time records outside Meroday.',
+    signOutNote: 'You are signed out on all devices right away.',
+    backupNote: 'Encrypted backups are overwritten automatically within 7 days.',
+    employmentNote: 'This does not end your job. To leave, talk to your employer.',
     deletedTitle: 'Account deleted',
     deletedMessage: 'Your Meroday account and personal data have been deleted.',
     webTitle: 'Delete your Meroday account',

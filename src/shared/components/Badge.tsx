@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { colors, radius, spacing, type ColorToken } from '@/shared/theme';
+import { colors, radius, spacing, type ColorToken, fontFamily } from '@/shared/theme';
 
 import { AppText } from './AppText';
 
@@ -38,6 +38,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xxs,
   },
   text: {
-    fontWeight: '600',
+    fontFamily: fontFamily.uiMedium,
   },
 });

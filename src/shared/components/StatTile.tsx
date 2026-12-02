@@ -1,32 +1,27 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/shared/theme';
+import { spacing } from '@/shared/theme';
 
 import { AppText } from './AppText';
 import { Card } from './Card';
-import { Icon, type IconName } from './Icon';
 
 export interface StatTileProps {
   label: string;
   value: string;
-  icon?: IconName;
+  /** Spans the full row; use for the one figure that matters most. */
+  wide?: boolean;
   /** Emphasise when the value needs attention (e.g. unpublished shifts). */
   tone?: 'default' | 'warning';
   testID?: string;
 }
 
 /** A single metric. Use inside `StatGrid` for a two-column layout. */
-export function StatTile({ label, value, icon, tone = 'default', testID }: StatTileProps) {
+export function StatTile({ label, value, wide = false, tone = 'default', testID }: StatTileProps) {
   const warning = tone === 'warning';
   return (
-    <Card testID={testID} padding="lg" style={styles.tile}>
+    <Card testID={testID} padding="lg" style={[styles.tile, wide && styles.wide]}>
       <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.inner}>
-        {icon ? (
-          <View style={[styles.iconWrap, warning && styles.iconWarning]}>
-            <Icon name={icon} size={18} color={warning ? colors.warning : colors.accent} />
-          </View>
-        ) : null}
         <AppText variant="title" tone={warning ? 'warning' : 'primary'}>
           {value}
         </AppText>
@@ -55,16 +50,5 @@ const styles = StyleSheet.create({
   inner: {
     gap: spacing.xs,
   },
-  iconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.md,
-    backgroundColor: colors.accentSubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xs,
-  },
-  iconWarning: {
-    backgroundColor: colors.warningSubtle,
-  },
+  wide: { flexBasis: '100%' },
 });

@@ -94,7 +94,7 @@ describe('ProfileView', () => {
     expect(screen.getByTestId('profile-name')).toHaveTextContent('Anna Huber');
     expect(screen.queryByTestId('profile-edit-name')).toBeNull();
     expect(screen.queryByTestId('edit-name-input')).toBeNull();
-    expect(screen.getByTestId('profile-name-locked')).toHaveTextContent(/managed by your business/);
+    expect(screen.queryByTestId('profile-name-locked')).toBeNull();
   });
 
   it.each(['owner', 'manager'] as const)('lets a %s edit their own name', async (role) => {

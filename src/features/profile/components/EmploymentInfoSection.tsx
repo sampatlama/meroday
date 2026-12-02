@@ -116,16 +116,16 @@ export function EmploymentInfoSection({ membership }: { membership: MembershipSu
 
   return (
     <Section title={t('settings.employmentTitle')}>
-      <Notice
-        tone="info"
-        message={
-          isEmployee
-            ? t('settings.employeeEmploymentNote')
-            : membership.role === 'manager'
+      {isEmployee ? null : (
+        <Notice
+          tone="info"
+          message={
+            membership.role === 'manager'
               ? t('settings.managerEmploymentNote')
               : t('settings.ownerEmploymentNote')
-        }
-      />
+          }
+        />
+      )}
       {info.isError ? (
         <Card>
           <ErrorState message={t(errorKey(info.error))} onRetry={() => info.refetch()} />

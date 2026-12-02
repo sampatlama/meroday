@@ -2,7 +2,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
-import { colors, maxFontSizeMultiplier, radius, spacing } from '@/shared/theme';
+import { colors, maxFontSizeMultiplier, radius, spacing, fontFamily } from '@/shared/theme';
 import {
   dayOfMonth,
   formatLongDate,
@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerSubtle,
   },
   chipText: {
-    fontWeight: '600',
+    fontFamily: fontFamily.uiMedium,
     lineHeight: 17,
     color: colors.textPrimary,
   },

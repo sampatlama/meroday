@@ -70,45 +70,43 @@ export function ProfileView() {
             <AvatarEditor name={name} avatarPath={profile.data?.avatarPath ?? null} />
           )}
           <View style={styles.identity}>
-            <View style={styles.flex}>
-              <AppText variant="caption" tone="muted">
-                {t('settings.name')}
-              </AppText>
-              <AppText variant="heading" testID="profile-name">
+            <View style={styles.nameRow}>
+              <AppText variant="title" style={styles.flex} testID="profile-name">
                 {name}
               </AppText>
+              {nameEditable ? (
+                <Button
+                  testID="profile-edit-name"
+                  label={t('settings.editName')}
+                  icon="create-outline"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!profile.data}
+                  onPress={() => {
+                    updateName.reset();
+                    setEditingName(true);
+                  }}
+                />
+              ) : null}
             </View>
-            {nameEditable ? (
-              <Button
-                testID="profile-edit-name"
-                label={t('settings.editName')}
-                icon="create-outline"
-                variant="ghost"
-                size="sm"
-                disabled={!profile.data}
-                onPress={() => {
-                  updateName.reset();
-                  setEditingName(true);
-                }}
-              />
-            ) : (
-              <Icon name="lock-closed-outline" size={18} color={colors.textMuted} />
-            )}
-          </View>
-          {!nameEditable ? (
-            <AppText variant="caption" tone="secondary" testID="profile-name-locked">
-              {t('settings.nameLockedNote')}
-            </AppText>
-          ) : null}
-          {profile.data?.email ? (
-            <View>
-              <AppText variant="caption" tone="muted">
-                {t('settings.loginEmail')}
+            <View style={styles.metaRow}>
+              {membership ? <Badge label={t(`roles.${membership.role}`)} tone="accent" /> : null}
+              {membership?.businessName ? (
+                <AppText variant="caption" tone="secondary">
+                  {membership.businessName}
+                </AppText>
+              ) : null}
+            </View>
+            {profile.data?.email ? (
+              <AppText
+                variant="caption"
+                tone="secondary"
+                accessibilityLabel={`${t('settings.loginEmail')}: ${profile.data.email}`}
+              >
+                {profile.data.email}
               </AppText>
-              <AppText>{profile.data.email}</AppText>
-            </View>
-          ) : null}
-          {membership ? <Badge label={t(`roles.${membership.role}`)} tone="accent" /> : null}
+            ) : null}
+          </View>
         </Card>
 
         <AppText variant="label">{t('settings.language')}</AppText>
@@ -122,9 +120,6 @@ export function ProfileView() {
             { value: 'en', label: t('languages.en') },
           ]}
         />
-        <AppText variant="caption" tone="muted">
-          {t('settings.languageNote')}
-        </AppText>
         {setLanguage.isError ? (
           <Notice tone="danger" message={t(errorKey(setLanguage.error))} />
         ) : null}
@@ -256,14 +251,11 @@ export function ProfileView() {
 }
 
 const styles = StyleSheet.create({
-  center: { alignItems: 'center' },
-  personalCard: { gap: spacing.sm },
-  identity: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginTop: spacing.md,
-  },
+  center: { alignItems: 'flex-start' },
+  personalCard: { gap: spacing.lg, backgroundColor: colors.surfaceWarm },
+  identity: { gap: spacing.xs },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   flex: { flex: 1 },
   groupCard: {
     paddingVertical: spacing.xs,

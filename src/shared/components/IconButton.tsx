@@ -11,6 +11,8 @@ export interface IconButtonProps {
   onPress?: () => void;
   variant?: 'ghost' | 'tonal';
   disabled?: boolean;
+  /** `sm` draws a 32pt control with a 16pt icon; the touch area stays 44pt. */
+  size?: 'md' | 'sm';
   testID?: string;
 }
 
@@ -20,6 +22,7 @@ export function IconButton({
   onPress,
   variant = 'ghost',
   disabled = false,
+  size = 'md',
   testID,
 }: IconButtonProps) {
   return (
@@ -30,14 +33,16 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
+      hitSlop={size === 'sm' ? 6 : undefined}
       style={({ pressed }) => [
         styles.base,
+        size === 'sm' && styles.small,
         variant === 'tonal' && styles.tonal,
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}
     >
-      <Icon name={icon} size={22} color={colors.textPrimary} />
+      <Icon name={icon} size={size === 'sm' ? 16 : 22} color={colors.textPrimary} />
     </Pressable>
   );
 }
@@ -50,6 +55,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  small: { width: 32, height: 32 },
   tonal: {
     backgroundColor: colors.surfaceMuted,
   },

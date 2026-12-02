@@ -107,6 +107,7 @@ export function EmployeeHomeScreen() {
   return (
     <Screen testID="screen-employee-home">
       <ScreenHeader
+        large
         overline={formatLongDate(today, locale)}
         title={t(`greeting.${greetingPeriod()}`, { name: firstName })}
       />
@@ -133,7 +134,7 @@ export function EmployeeHomeScreen() {
           <Section title={t('employeeHome.nextShift')}>
             {next ? (
               <View style={styles.group}>
-                <AppText variant="label" tone="accent">
+                <AppText variant="label" tone="secondary">
                   {dayLabel(shiftDateKey(next))}
                 </AppText>
                 {card(next, agenda.today.length === 0)}
@@ -151,21 +152,16 @@ export function EmployeeHomeScreen() {
 
           <StatGrid>
             <StatTile
-              icon="time-outline"
               label={t('employeeHome.weekHours')}
               value={hours(view.week.plannedMinutes)}
               testID="home-week-hours"
             />
             <StatTile
-              icon="calendar-outline"
               label={t('employeeHome.monthHours')}
               value={hours(view.month.plannedMinutes)}
               testID="home-month-hours"
             />
           </StatGrid>
-          <AppText variant="caption" tone="secondary">
-            {t('employeeHome.plannedNote')}
-          </AppText>
 
           {later.length > 0 ? (
             <Section title={t('employeeHome.upcoming')}>

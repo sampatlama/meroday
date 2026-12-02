@@ -10,20 +10,22 @@ export interface ScreenHeaderProps {
   /** Small line above the title, e.g. today's date. */
   overline?: string;
   subtitle?: string;
+  /** Larger title, used for the greeting on the home screens. */
+  large?: boolean;
   /** Right-aligned actions (e.g. an IconButton). */
   actions?: ReactNode;
 }
 
-export function ScreenHeader({ title, overline, subtitle, actions }: ScreenHeaderProps) {
+export function ScreenHeader({ title, overline, subtitle, large, actions }: ScreenHeaderProps) {
   return (
     <View style={styles.row}>
-      <View style={styles.text}>
+      <View style={[styles.text, overline ? styles.withOverline : null]}>
         {overline ? (
           <AppText variant="overline" tone="muted">
             {overline}
           </AppText>
         ) : null}
-        <AppText variant="title" accessibilityRole="header">
+        <AppText variant={large ? 'display' : 'title'} accessibilityRole="header">
           {title}
         </AppText>
         {subtitle ? (
@@ -47,6 +49,7 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.xs,
   },
+  withOverline: { paddingTop: spacing.lg },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, Modal, Platform, StyleSheet, View } from 'react-native';
 
-import { AppText, Avatar, Button, Card, Notice } from '@/shared/components';
+import { AppText, Avatar, Button, Card, IconButton, Notice } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
 import { errorKey } from '@/shared/lib/errors';
 import { spacing } from '@/shared/theme';
@@ -44,34 +44,30 @@ export function AvatarEditor({ name, avatarPath }: AvatarEditorProps) {
 
   return (
     <View style={styles.container} testID="avatar-editor">
-      <Avatar name={name || '?'} size="xl" uri={url} testID="profile-avatar" />
-      <View style={styles.actions}>
-        <Button
-          testID="avatar-choose"
-          label={avatarPath ? t('settings.changePhoto') : t('settings.addPhoto')}
-          icon="camera-outline"
-          variant="secondary"
-          size="sm"
-          loading={picking || upload.isPending}
-          disabled={busy}
-          onPress={() => void choose()}
-        />
-        {avatarPath ? (
-          <Button
-            testID="avatar-remove"
-            label={t('settings.removePhoto')}
-            icon="trash-outline"
-            variant="ghost"
+      <View style={styles.header}>
+        <Avatar name={name || '?'} size="xl" uri={url} testID="profile-avatar" />
+        <View style={styles.actions}>
+          <IconButton
+            testID="avatar-choose"
+            icon="camera-outline"
+            variant="tonal"
             size="sm"
-            loading={remove.isPending}
+            accessibilityLabel={avatarPath ? t('settings.changePhoto') : t('settings.addPhoto')}
             disabled={busy}
-            onPress={() => remove.mutate()}
+            onPress={() => void choose()}
           />
-        ) : null}
+          {avatarPath ? (
+            <IconButton
+              testID="avatar-remove"
+              icon="trash-outline"
+              size="sm"
+              accessibilityLabel={t('settings.removePhoto')}
+              disabled={busy}
+              onPress={() => remove.mutate()}
+            />
+          ) : null}
+        </View>
       </View>
-      <AppText variant="caption" tone="muted" style={styles.hint}>
-        {t('settings.photoHint')}
-      </AppText>
       {error ? <Notice tone="danger" message={t(errorKey(error))} testID="avatar-error" /> : null}
 
       <Modal
@@ -125,9 +121,9 @@ export function AvatarEditor({ name, avatarPath }: AvatarEditorProps) {
 }
 
 const styles = StyleSheet.create({
-  container: { alignItems: 'center', gap: spacing.sm },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm },
-  hint: { textAlign: 'center' },
+  container: { gap: spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  actions: { flexDirection: 'row', gap: spacing.sm },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',

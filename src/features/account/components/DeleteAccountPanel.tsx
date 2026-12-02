@@ -1,10 +1,18 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Notice, SupportContact, TextField } from '@/shared/components';
+import {
+  AppText,
+  Button,
+  Card,
+  Icon,
+  Notice,
+  SupportContact,
+  TextField,
+} from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
 import { errorKey } from '@/shared/lib/errors';
-import { spacing } from '@/shared/theme';
+import { colors, radius, spacing } from '@/shared/theme';
 
 import { useDeleteAccount } from '../hooks/useAccountActions';
 
@@ -24,6 +32,9 @@ export function DeleteAccountPanel({
   const deleteAccount = useDeleteAccount();
   const [armed, setArmed] = useState(false);
   const [password, setPassword] = useState('');
+  const [open, setOpen] = useState(false);
+  const [hasRead, setHasRead] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   const onDelete = () => {
     if (!armed) {
@@ -35,27 +46,56 @@ export function DeleteAccountPanel({
 
   return (
     <Card padding="lg" testID="delete-account-panel">
-      <AppText variant="body" tone="secondary">
-        {t('account.deleteBody')}
-      </AppText>
-      <View style={styles.list} testID="delete-account-retention">
-        <AppText variant="label">{t('account.whatHappensHeading')}</AppText>
-        <AppText variant="caption" tone="secondary">
-          {t('account.deletedList')}
+      <Button
+        testID="delete-account-read"
+        label={open ? t('account.hideDetails') : t('account.readDetails')}
+        icon={open ? 'chevron-up' : 'chevron-down'}
+        variant="secondary"
+        fullWidth
+        onPress={() => {
+          setOpen((v) => !v);
+          setHasRead(true);
+        }}
+      />
+      {open ? (
+        <View style={styles.list} testID="delete-account-retention">
+          <AppText variant="body" tone="secondary">
+            {t('account.deleteBody')}
+          </AppText>
+          <AppText variant="label">{t('account.whatHappensHeading')}</AppText>
+          <AppText variant="caption" tone="secondary">
+            {t('account.deletedList')}
+          </AppText>
+          <AppText variant="caption" tone="secondary">
+            {t('account.keptList')}
+          </AppText>
+          <AppText variant="caption" tone="secondary">
+            {t('account.signOutNote')}
+          </AppText>
+          <AppText variant="caption" tone="secondary">
+            {t('account.backupNote')}
+          </AppText>
+          <AppText variant="caption" tone="secondary">
+            {t('account.employmentNote')}
+          </AppText>
+        </View>
+      ) : null}
+      <Pressable
+        testID="delete-account-agree"
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: agreed, disabled: !hasRead }}
+        accessibilityLabel={t('account.agreeRead')}
+        disabled={!hasRead}
+        onPress={() => setAgreed((v) => !v)}
+        style={[styles.agree, !hasRead && styles.agreeDisabled]}
+      >
+        <View style={[styles.box, agreed && styles.boxChecked]}>
+          {agreed ? <Icon name="checkmark" size={14} color={colors.onAccent} /> : null}
+        </View>
+        <AppText variant="label" style={styles.agreeText}>
+          {hasRead ? t('account.agreeRead') : t('account.readFirst')}
         </AppText>
-        <AppText variant="caption" tone="secondary">
-          {t('account.keptList')}
-        </AppText>
-        <AppText variant="caption" tone="secondary">
-          {t('account.signOutNote')}
-        </AppText>
-        <AppText variant="caption" tone="secondary">
-          {t('account.backupNote')}
-        </AppText>
-        <AppText variant="caption" tone="secondary">
-          {t('account.employmentNote')}
-        </AppText>
-      </View>
+      </Pressable>
       <Notice tone="warning" message={t('account.deleteOwnerNote')} />
       <SupportContact
         testID="delete-account-owner-support"
@@ -82,7 +122,7 @@ export function DeleteAccountPanel({
         icon="trash-outline"
         variant="danger"
         fullWidth
-        disabled={!email || password.length === 0}
+        disabled={!email || !agreed || password.length === 0}
         loading={deleteAccount.isPending}
         onPress={onDelete}
       />
@@ -100,4 +140,17 @@ export function DeleteAccountPanel({
 
 const styles = StyleSheet.create({
   list: { gap: spacing.xs, marginVertical: spacing.sm },
+  agree: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
+  agreeDisabled: { opacity: 0.5 },
+  agreeText: { flex: 1 },
+  box: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.sm,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boxChecked: { backgroundColor: colors.accent, borderColor: colors.accent },
 });

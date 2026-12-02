@@ -1,4 +1,7 @@
+import { Fraunces_500Medium } from '@expo-google-fonts/fraunces';
+import { Inter_400Regular, Inter_500Medium } from '@expo-google-fonts/inter';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -22,6 +25,11 @@ initMonitoring();
 
 function RootLayout() {
   const [queryClient] = useState(createQueryClient);
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Fraunces_500Medium,
+  });
 
   useEffect(
     () => useSessionStore.subscribe((state) => setMonitoringUser(state.session?.user.id ?? null)),
@@ -35,6 +43,9 @@ function RootLayout() {
     // Restores the persisted session and keeps the store in sync with Supabase Auth.
     return initializeAuth(supabase);
   }, []);
+
+  // Wait for the fonts so text never flashes in the system font; fall through on a load error.
+  if (!fontsLoaded && !fontError) return null;
 
   return (
     <SafeAreaProvider>

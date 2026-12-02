@@ -32,6 +32,8 @@
     "test:pdf": "cd supabase/functions && deno test --config process-pdf-import/deno.json --allow-read _shared/roster/deno-tests/pdf-fixtures.deno.ts _shared/roster/deno-tests/pdf-timeline.deno.ts"
   },
   "dependencies": {
+    "@expo-google-fonts/fraunces": "^0.4.1",
+    "@expo-google-fonts/inter": "^0.4.2",
     "@expo/vector-icons": "^15.0.2",
     "@sentry/react-native": "~8.28.1",
     "@supabase/supabase-js": "^2.120.0",
