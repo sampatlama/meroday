@@ -376,6 +376,20 @@ export const en = {
     invalidNote: 'Shifts with incomplete times or breaks (not counted): {{count}}.',
     emptyPeriod: 'No planned shifts in this period.',
   },
+  calendarFeed: {
+    title: 'Calendar link',
+    intro:
+      'Subscribe to your published shifts in Google Calendar, Apple Calendar or Outlook. The calendar updates itself when your schedule changes.',
+    create: 'Create my link',
+    newLink: 'Create a new link',
+    secretNote: 'Keep this link private. Anyone with it can see your shifts. It is only shown now.',
+    addToCalendar: 'Add to my calendar',
+    copy: 'Copy link',
+    copied: 'Copied',
+    active: 'Your link is active since {{date}}. Create a new one to see it again.',
+    revoke: 'Turn off link',
+    revokeConfirm: 'Turn off?',
+  },
   calendarSync: {
     title: 'Calendar export',
     subtitle:

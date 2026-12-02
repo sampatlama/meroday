@@ -7,7 +7,6 @@ import {
   Badge,
   Button,
   Card,
-  EmptyState,
   Icon,
   ListItem,
   Notice,
@@ -22,6 +21,7 @@ import { colors, spacing } from '@/shared/theme';
 import { formatDateTime, formatLongDate, formatTime } from '@/shared/utils/datetime';
 
 import { openSystemSettings } from '../api/deviceCalendar';
+import { CalendarFeedCard } from '../components/CalendarFeedCard';
 import { countActions, type SyncResult } from '../domain/sync';
 import { useCalendarSync } from '../hooks/useCalendarSync';
 
@@ -87,12 +87,8 @@ export function CalendarSyncScreen({ initialShiftId }: CalendarSyncScreenProps) 
 
   if (!access || access.status === 'unavailable') {
     return (
-      <Screen testID="screen-calendar-sync" centered edges={['bottom']}>
-        <EmptyState
-          icon="calendar-outline"
-          title={t('calendarSync.unavailableTitle')}
-          message={t('calendarSync.unavailableMessage')}
-        />
+      <Screen testID="screen-calendar-sync" edges={['bottom']}>
+        <CalendarFeedCard />
       </Screen>
     );
   }

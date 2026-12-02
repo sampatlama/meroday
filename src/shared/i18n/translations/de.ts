@@ -383,6 +383,21 @@ export const de: Translations = {
     invalidNote: 'Schichten mit unvollständigen Zeiten oder Pausen (nicht gezählt): {{count}}.',
     emptyPeriod: 'Keine geplanten Schichten in diesem Zeitraum.',
   },
+  calendarFeed: {
+    title: 'Kalender-Link',
+    intro:
+      'Abonniere deine veröffentlichten Schichten in Google Kalender, Apple Kalender oder Outlook. Der Kalender aktualisiert sich selbst, wenn sich der Dienstplan ändert.',
+    create: 'Meinen Link erstellen',
+    newLink: 'Neuen Link erstellen',
+    secretNote:
+      'Halte diesen Link privat. Wer ihn hat, sieht deine Schichten. Er wird nur jetzt angezeigt.',
+    addToCalendar: 'Zu meinem Kalender hinzufügen',
+    copy: 'Link kopieren',
+    copied: 'Kopiert',
+    active: 'Dein Link ist seit {{date}} aktiv. Erstelle einen neuen, um ihn wieder zu sehen.',
+    revoke: 'Link ausschalten',
+    revokeConfirm: 'Ausschalten?',
+  },
   calendarSync: {
     title: 'Kalenderexport',
     subtitle:

@@ -100,6 +100,36 @@ export type Database = {
           },
         ];
       };
+      calendar_feeds: {
+        Row: {
+          created_at: string;
+          last_used_at: string | null;
+          token_hash: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          last_used_at?: string | null;
+          token_hash: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          last_used_at?: string | null;
+          token_hash?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'calendar_feeds_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       departments: {
         Row: {
           business_id: string;
@@ -1248,6 +1278,7 @@ export type Database = {
         };
         Returns: string;
       };
+      create_calendar_feed: { Args: Record<PropertyKey, never>; Returns: string };
       create_invitation: {
         Args: {
           p_business_id: string;
@@ -1331,6 +1362,7 @@ export type Database = {
         Args: { p_approve: boolean; p_note?: string; p_request_id: string };
         Returns: undefined;
       };
+      revoke_calendar_feed: { Args: Record<PropertyKey, never>; Returns: undefined };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
       save_shift: {
         Args: {

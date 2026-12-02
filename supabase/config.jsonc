@@ -449,6 +449,11 @@
     }
   },
 
+  // Calendar apps cannot send a login; the feed link carries its own secret.
+  "functions": {
+    "calendar-feed": { "verify_jwt": false },
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.
