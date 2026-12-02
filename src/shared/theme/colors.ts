@@ -5,24 +5,25 @@
  * Components use the semantic `colors` map so the theme can change (e.g. dark mode)
  * without touching component code.
  *
- * Accent: a single deep teal. Neutrals: cool slate greys.
+ * Accent: a single deep teal. Neutrals: warm stone (the `slate*` names are kept for stability).
  * Every text/background pairing used in the app is verified for WCAG AA contrast
  * in `__tests__/colors-test.ts`.
  */
 export const palette = {
   white: '#FFFFFF',
-  slate50: '#F8FAFC',
-  slate100: '#F1F5F9',
-  slate200: '#E2E8F0',
-  slate300: '#CBD5E1',
-  slate400: '#94A3B8',
-  slate500: '#64748B',
-  slate600: '#475569',
-  slate700: '#334155',
-  slate900: '#0F172A',
-  teal50: '#F0FDFA',
-  teal100: '#CCFBF1',
-  teal700: '#0F766E',
+  slate50: '#F6F3EC',
+  slate100: '#EDE8DD',
+  slate200: '#E2DCCE',
+  slate300: '#CBC3B2',
+  slate400: '#A19A8B',
+  slate500: '#6A645A',
+  slate600: '#4A453D',
+  slate700: '#34302A',
+  slate900: '#1B1915',
+  sand100: '#EFE6D3',
+  teal50: '#EBF3FC',
+  teal100: '#D5E5F7',
+  teal700: '#0E6B63',
   teal800: '#115E59',
   red50: '#FEF2F2',
   red700: '#B91C1C',
@@ -39,6 +40,8 @@ export const colors = {
   surface: palette.white,
   /** Subtle fills: skeletons, disabled inputs, pressed rows. */
   surfaceMuted: palette.slate100,
+  /** Warm beige panel for identity areas (profile header). Use textPrimary/textSecondary on it. */
+  surfaceWarm: palette.sand100,
 
   border: palette.slate200,
   borderStrong: palette.slate300,

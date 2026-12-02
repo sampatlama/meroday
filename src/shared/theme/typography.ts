@@ -7,6 +7,16 @@ import type { TextStyle } from 'react-native';
  * Line heights are explicit so German text (longer words, frequent wrapping) keeps
  * an even vertical rhythm.
  */
+/**
+ * Font families. Inter for the interface, Fraunces (a warm serif) for display headings.
+ * Loaded in the root layout; each weight is its own family so Android and iOS agree.
+ */
+export const fontFamily = {
+  ui: 'Inter_400Regular',
+  uiMedium: 'Inter_500Medium',
+  display: 'Fraunces_500Medium',
+} as const;
+
 export const fontWeight = {
   regular: '400',
   medium: '500',
@@ -15,20 +25,19 @@ export const fontWeight = {
 } as const satisfies Record<string, TextStyle['fontWeight']>;
 
 export const typography = {
-  display: { fontSize: 32, lineHeight: 40, fontWeight: fontWeight.bold, letterSpacing: -0.5 },
-  title: { fontSize: 24, lineHeight: 32, fontWeight: fontWeight.bold, letterSpacing: -0.3 },
-  heading: { fontSize: 20, lineHeight: 28, fontWeight: fontWeight.semibold },
-  subheading: { fontSize: 17, lineHeight: 24, fontWeight: fontWeight.semibold },
-  body: { fontSize: 16, lineHeight: 24, fontWeight: fontWeight.regular },
-  bodyStrong: { fontSize: 16, lineHeight: 24, fontWeight: fontWeight.semibold },
-  label: { fontSize: 14, lineHeight: 20, fontWeight: fontWeight.medium },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: fontWeight.regular },
+  display: { fontSize: 32, lineHeight: 40, fontFamily: fontFamily.display, letterSpacing: -0.4 },
+  title: { fontSize: 24, lineHeight: 32, fontFamily: fontFamily.display, letterSpacing: -0.2 },
+  heading: { fontSize: 20, lineHeight: 28, fontFamily: fontFamily.display },
+  subheading: { fontSize: 17, lineHeight: 24, fontFamily: fontFamily.uiMedium },
+  body: { fontSize: 16, lineHeight: 24, fontFamily: fontFamily.ui },
+  bodyStrong: { fontSize: 16, lineHeight: 24, fontFamily: fontFamily.uiMedium },
+  label: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.uiMedium },
+  caption: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.ui },
   overline: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: fontFamily.uiMedium,
+    letterSpacing: 0.1,
   },
 } as const satisfies Record<string, TextStyle>;
 

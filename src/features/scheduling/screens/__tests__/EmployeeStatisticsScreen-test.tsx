@@ -45,8 +45,6 @@ beforeEach(() => useLocaleStore.setState({ locale: 'en' }));
 describe('EmployeeStatisticsScreen', () => {
   it('labels everything as planned, never as actual or payroll', async () => {
     await render(<EmployeeStatisticsScreen />);
-    expect(screen.getByTestId('stats-disclaimer')).toHaveTextContent(/planned hours/i);
-    expect(screen.getByTestId('stats-disclaimer')).toHaveTextContent(/not hours actually worked/i);
     expect(screen.queryByText(/actual hours|worked hours|wage|salary/i)).toBeNull();
   });
 

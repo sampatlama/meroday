@@ -477,7 +477,7 @@ export const de: Translations = {
     exportAction: 'Meine Daten exportieren',
     deleteHeading: 'Konto löschen',
     deleteBody:
-      'Löscht dein Konto und deine personenbezogenen Daten dauerhaft. Deine Schichten bleiben als offene Schichten im Dienstplan, damit dein Team keine Lücken hat. Das kann nicht rückgängig gemacht werden.',
+      'Dein Konto und deine persönlichen Daten werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.',
     deleteOwnerNote:
       'Bist du die einzige Inhaber:in eines Betriebs, mache zuerst ein anderes Mitglied im Tab „Team“ zum Inhaber. Um den ganzen Betrieb zu schließen, kontaktiere uns.',
     passwordLabel: 'Passwort',
@@ -491,15 +491,17 @@ export const de: Translations = {
     terms: 'Nutzungsbedingungen',
     imprint: 'Impressum',
     whatHappensHeading: 'Was beim Löschen passiert',
+    readDetails: 'Lesen, was passiert',
+    hideDetails: 'Details ausblenden',
+    readFirst: 'Lies zuerst die Details, um fortzufahren',
+    agreeRead: 'Ich habe das gelesen und möchte mein Konto löschen',
     deletedList:
-      'Gelöscht: dein Login, Name, deine E-Mail-Adresse, dein Profilbild, deine Sprache, Geräte, Benachrichtigungen, Korrekturanfragen und Beschäftigungsangaben (Telefon, Personalnummer, Vertrag).',
+      'Was wir löschen\nDein Login, Name, deine E-Mail, dein Profilfoto und deine Sprache, deine Geräte und Benachrichtigungen, deine Korrekturanfragen und deine Beschäftigungsangaben (Telefon, Personalnummer, Vertrag).',
     keptList:
-      'Bei deinem Betrieb bleibt ohne deinen Namen: Schichten in aktuellen und kommenden Dienstplänen bleiben als offene Schichten, und das Änderungsprotokoll hält fest, was geändert wurde, aber nicht wer du bist. Dein Betrieb muss eigene Lohn- und Arbeitszeitaufzeichnungen außerhalb von Meroday eventuell gesetzlich aufbewahren.',
+      'Was bleibt\nDeine Schichten bleiben als offene Schichten im Dienstplan, damit dein Team keine Lücken hat. Das Änderungsprotokoll hält fest, was geändert wurde, aber nicht deinen Namen. Dein Betrieb muss eigene Lohn- und Arbeitszeitaufzeichnungen außerhalb von Meroday eventuell gesetzlich aufbewahren.',
     signOutNote: 'Du wirst sofort auf allen Geräten abgemeldet.',
-    backupNote:
-      'Kopien in verschlüsselten Backups werden automatisch innerhalb von 7 Tagen überschrieben.',
-    employmentNote:
-      'Das Löschen deines Kontos ist keine Kündigung. Sprich mit deinem Betrieb über das Ende deines Dienstverhältnisses.',
+    backupNote: 'Verschlüsselte Backups werden automatisch innerhalb von 7 Tagen überschrieben.',
+    employmentNote: 'Das beendet dein Dienstverhältnis nicht. Dafür sprich mit deinem Betrieb.',
     deletedTitle: 'Konto gelöscht',
     deletedMessage: 'Dein Meroday-Konto und deine personenbezogenen Daten wurden gelöscht.',
     webTitle: 'Meroday-Konto löschen',

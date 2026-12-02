@@ -39,6 +39,7 @@ export function ManagerDashboardScreen() {
   return (
     <Screen testID="screen-manager-dashboard">
       <ScreenHeader
+        large
         overline={formatLongDate(today, locale)}
         title={t(`greeting.${greetingPeriod()}`, { name: firstName })}
       />
@@ -55,25 +56,19 @@ export function ManagerDashboardScreen() {
           <Section title={t('managerDashboard.weekStatusTitle')}>
             <StatGrid>
               <StatTile
-                icon="calendar-outline"
-                label={t('managerDashboard.statShifts')}
-                value={String(active.length)}
+                label={t('schedule.openShifts')}
+                value={String(open)}
+                tone={open > 0 ? 'warning' : 'default'}
+                wide
               />
+              <StatTile label={t('managerDashboard.statShifts')} value={String(active.length)} />
               <StatTile
-                icon="time-outline"
                 label={t('managerDashboard.statHours')}
                 value={formatMinutesAsHours(totalPlannedMinutes(active))}
               />
               <StatTile
-                icon="people-outline"
                 label={t('managerDashboard.statEmployees')}
                 value={String(labels.teamSize)}
-              />
-              <StatTile
-                icon="alert-circle-outline"
-                label={t('schedule.openShifts')}
-                value={String(open)}
-                tone={open > 0 ? 'warning' : 'default'}
               />
             </StatGrid>
           </Section>

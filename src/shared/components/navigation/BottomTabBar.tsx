@@ -1,7 +1,14 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, layout, maxFontSizeMultiplier, spacing, typography } from '@/shared/theme';
+import {
+  colors,
+  layout,
+  maxFontSizeMultiplier,
+  spacing,
+  typography,
+  fontFamily,
+} from '@/shared/theme';
 
 import { AppText } from '../AppText';
 
@@ -108,6 +115,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   labelActive: {
-    fontWeight: '600',
+    fontFamily: fontFamily.uiMedium,
   },
 });

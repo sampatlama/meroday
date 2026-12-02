@@ -122,7 +122,6 @@ export function EmployeeStatisticsScreen() {
         title={t('employeeStatistics.title')}
         subtitle={t('employeeStatistics.subtitle')}
       />
-      <Notice tone="info" message={t('employeeStatistics.disclaimer')} testID="stats-disclaimer" />
 
       <SegmentedControl<PeriodKind>
         testID="stats-period-kind"
@@ -175,25 +174,21 @@ export function EmployeeStatisticsScreen() {
         <>
           <StatGrid>
             <StatTile
-              icon="time-outline"
               label={t('employeeStatistics.plannedPaid')}
               value={hours(c.plannedPaidMinutes)}
               testID="stat-planned-paid"
             />
             <StatTile
-              icon="layers-outline"
               label={t('employeeStatistics.shiftCount')}
               value={String(c.shiftCount)}
               testID="stat-shift-count"
             />
             <StatTile
-              icon="analytics-outline"
               label={t('employeeStatistics.averagePerShift')}
               value={hours(averagePlannedPaidMinutes(c))}
               testID="stat-average"
             />
             <StatTile
-              icon="hourglass-outline"
               label={t('employeeStatistics.scheduledTime')}
               value={hours(c.elapsedMinutes)}
               testID="stat-elapsed"

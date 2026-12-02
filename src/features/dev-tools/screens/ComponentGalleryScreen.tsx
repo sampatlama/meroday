@@ -168,13 +168,8 @@ export function ComponentGalleryScreen() {
           <Badge label="Error" tone="danger" />
         </View>
         <StatGrid>
-          <StatTile icon="time-outline" label="Geplante Stunden" value="38:30" />
-          <StatTile
-            icon="create-outline"
-            label="Unveröffentlichte Schichten"
-            value="3"
-            tone="warning"
-          />
+          <StatTile label="Geplante Stunden" value="38:30" />
+          <StatTile label="Unveröffentlichte Schichten" value="3" tone="warning" />
         </StatGrid>
       </Section>
 
