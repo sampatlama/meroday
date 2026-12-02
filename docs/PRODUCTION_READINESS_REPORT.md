@@ -131,7 +131,7 @@ status='published'` is blocked. Double publish is rejected, so no duplicate noti
 
 ## New issues found while drafting legal documents (2026-12-01)
 
-16. **FIXED 2026-12-01 (Profile > Account & privacy; delete_my_account / export_my_data; sole owners must transfer ownership first, whole-business closure stays a manual request) — No account deletion or data export in the app.** Required by Apple (5.1.1(v)) and Google
+16. **FIXED 2026-12-01; migration 20261205090000 applied to production 2026-12-02 (Profile > Account & privacy; delete_my_account / export_my_data; sole owners must make another member an owner first, whole-business closure stays a manual request; not yet exercised against production) — No account deletion or data export in the app.** Required by Apple (5.1.1(v)) and Google
     Play, and needed to honour GDPR Art. 15-20. Blocking for store submission.
 17. **PARTLY FIXED 2026-12-01 (personal fields scrubbed on deletion; general retention period still to define) — `audit_logs` stores old/new row data (names, emails, phones) with no retention period and
     no FK**, which conflicts with erasure (Art. 17) and storage limitation. Define retention and
