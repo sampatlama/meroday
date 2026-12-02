@@ -70,6 +70,7 @@ export function PdfImportReviewScreen() {
 
   const [editing, setEditing] = useState<ImportRowRecord | null>(null);
   const [result, setResult] = useState<ConfirmResult | null>(null);
+  const [armedDelete, setArmedDelete] = useState(false);
 
   const refresh = () =>
     Promise.all([
@@ -292,6 +293,19 @@ export function PdfImportReviewScreen() {
             disabled={!summary.canConfirm}
             loading={confirm.isPending}
             onPress={() => confirm.mutate()}
+          />
+          {remove.isError ? (
+            <Notice tone="danger" message={t(errorKey(remove.error))} testID="delete-error" />
+          ) : null}
+          <Button
+            testID="delete-import"
+            label={armedDelete ? t('pdfImport.deleteConfirm') : t('pdfImport.delete')}
+            icon="trash-outline"
+            variant={armedDelete ? 'danger' : 'ghost'}
+            fullWidth
+            disabled={confirm.isPending}
+            loading={remove.isPending}
+            onPress={() => (armedDelete ? remove.mutate() : setArmedDelete(true))}
           />
         </Card>
       ) : null}

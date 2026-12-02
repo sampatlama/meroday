@@ -233,7 +233,9 @@ export function PdfImportScreen() {
                         tone={STATUS_TONE[item.status]}
                       />
                     </View>
-                    {item.status === 'uploaded' || item.status === 'failed' ? (
+                    {item.status === 'uploaded' ||
+                    item.status === 'failed' ||
+                    item.status === 'needs_review' ? (
                       armedId === item.id ? (
                         <Button
                           testID={`import-delete-confirm-${item.id}`}
