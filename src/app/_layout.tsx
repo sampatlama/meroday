@@ -9,6 +9,7 @@ import { initializeAuth, useSessionStore } from '@/features/auth/store/sessionSt
 import { useActiveBusinessStore } from '@/features/businesses/store/activeBusinessStore';
 import { usePendingInviteStore } from '@/features/invitations/store/pendingInviteStore';
 import { usePushNotificationsBridge } from '@/features/notifications';
+import { useProfileLocaleSync } from '@/features/profile';
 import { ErrorState, Screen } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
 import { initMonitoring, setMonitoringUser, wrapRoot } from '@/shared/lib/monitoring';
@@ -58,6 +59,8 @@ function RootNavigator() {
   const access = useAppAccess();
   // Push registration for the signed-in user, token rotation and notification taps.
   usePushNotificationsBridge();
+  // The language stored on the profile follows the user across devices.
+  useProfileLocaleSync();
 
   if (access.kind === 'config') {
     return (
@@ -109,6 +112,7 @@ function RootNavigator() {
 
       <Stack.Protected guard={manager || employee}>
         <Stack.Screen name="account" options={modalHeader(t('profile.account'))} />
+        <Stack.Screen name="security" options={modalHeader(t('profile.security'))} />
         <Stack.Screen
           name="notification-settings"
           options={modalHeader(t('notifications.title'))}
@@ -125,6 +129,7 @@ function RootNavigator() {
       <Stack.Screen name="invite" />
       <Stack.Screen name="reset-password" />
       <Stack.Screen name="auth-callback" />
+      <Stack.Screen name="delete-account" />
 
       <Stack.Protected guard={__DEV__}>
         <Stack.Screen name="dev/components" options={modalHeader('Components')} />

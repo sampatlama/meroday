@@ -8,21 +8,30 @@ import { completeAuthRedirect, parseAuthRedirectUrl } from '../api/authApi';
 
 /**
  * Completes the auth redirect that opened this screen (email confirmation or password
- * recovery link). Supports `?code=` (PKCE) and `#access_token=` (implicit) links.
+ * recovery link, login-email change). Supports `?code=` (PKCE) and `#access_token=`
+ * (implicit) links.
  */
 export function useAuthRedirect() {
-  const params = useLocalSearchParams<{ code?: string; error_description?: string }>();
+  const params = useLocalSearchParams<{
+    code?: string;
+    error_description?: string;
+    message?: string;
+  }>();
   const url = Linking.useLinkingURL();
   const fromUrl = url ? parseAuthRedirectUrl(url) : {};
   const code = params.code ?? fromUrl.code;
   const accessToken = fromUrl.access_token;
   const refreshToken = fromUrl.refresh_token;
   const linkError = params.error_description ?? fromUrl.error_description;
+  // A login-email change is confirmed on BOTH addresses; the first link only carries a
+  // message and no session. Resolves to null in that case.
+  const partialConfirmation = Boolean(params.message ?? fromUrl.message);
 
   return useQuery({
     queryKey: ['authRedirect', code ?? accessToken ?? 'none'],
     queryFn: async () => {
       if (linkError) throw Object.assign(new Error(linkError), { code: 'otp_expired' });
+      if (!code && !accessToken && partialConfirmation) return null;
       return completeAuthRedirect(requireSupabase(), {
         code,
         access_token: accessToken,

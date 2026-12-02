@@ -7,6 +7,10 @@ select plan(24);
 -- Business creation
 -- ---------------------------------------------------------------------------
 select tests.login_as('outsider');
+select throws_ok(
+  $$select public.create_business(p_name => 'Bad TZ', p_industry => 'other', p_street_address => null, p_postal_code => null, p_city => null, p_timezone => 'Mars/Olympus')$$,
+  '23514', null, 'invalid timezones are rejected'
+);
 select lives_ok(
   $$select set_config('tests.new_business', public.create_business(p_name => 'Neues Café', p_industry => 'hospitality', p_street_address => 'Hauptstraße 1', p_postal_code => '1010', p_city => 'Wien')::text, true)$$,
   'any signed-in user can create a business'
@@ -19,10 +23,6 @@ select results_eq(
 select is(
   (select timezone from public.businesses where id = current_setting('tests.new_business')::uuid),
   'Europe/Vienna', 'business timezone is stored'
-);
-select throws_ok(
-  $$select public.create_business(p_name => 'Bad TZ', p_industry => 'other', p_street_address => null, p_postal_code => null, p_city => null, p_timezone => 'Mars/Olympus')$$,
-  '23514', null, 'invalid timezones are rejected'
 );
 select throws_ok(
   $$insert into public.businesses (name) values ('Direct insert')$$,

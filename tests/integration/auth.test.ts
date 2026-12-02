@@ -37,7 +37,13 @@ describe('registration', () => {
     const userId = result.session!.user.id;
 
     const profile = await fetchMyProfile(client, userId);
-    expect(profile).toEqual({ id: userId, email, fullName: 'Olivia Owner' });
+    expect(profile).toEqual({
+      id: userId,
+      email,
+      fullName: 'Olivia Owner',
+      preferredLocale: 'de',
+      avatarPath: null,
+    });
 
     const memberships = await fetchMyMemberships(client, userId);
     expect(decideAccess(memberships, null, new Map())).toEqual({ kind: 'noBusiness' });

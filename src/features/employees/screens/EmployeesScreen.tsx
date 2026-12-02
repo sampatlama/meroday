@@ -7,6 +7,7 @@ import {
   fetchPendingInvitations,
   revokeInvitation,
 } from '@/features/invitations/api/invitationApi';
+import { canRenameMember, EditNameSheet, useAvatarUrls, useRenameMember } from '@/features/profile';
 import { fetchCatalog, fetchRosterMembers } from '@/features/scheduling/api/scheduleApi';
 import type { RosterMember } from '@/features/scheduling/domain/roster';
 import {
@@ -17,6 +18,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  IconButton,
   ListItem,
   Notice,
   Screen,
@@ -31,6 +33,7 @@ import { queryKeys } from '@/shared/lib/queryClient';
 import { requireSupabase } from '@/shared/lib/supabase';
 
 import { fetchTeam, makeOwner, type TeamMember } from '../api/teamApi';
+import { ChangeRequestReview } from '../components/ChangeRequestReview';
 import { MemberAssignmentSheet } from '../components/MemberAssignmentSheet';
 
 /** Manager/owner "Team" tab: real members, pending invitations and the invite action. */
@@ -43,6 +46,11 @@ export function EmployeesScreen() {
   const [assigning, setAssigning] = useState<RosterMember | null>(null);
   const [promoting, setPromoting] = useState<TeamMember | null>(null);
   const isOwner = membership?.role === 'owner';
+  const [renaming, setRenaming] = useState<TeamMember | null>(null);
+  const rename = useRenameMember(businessId);
+  const actor = membership
+    ? { membershipId: membership.id, role: membership.role, locationId: membership.locationId }
+    : null;
 
   const team = useQuery({
     queryKey: queryKeys.team(businessId),
@@ -81,6 +89,8 @@ export function EmployeesScreen() {
       return queryClient.invalidateQueries({ queryKey: queryKeys.team(businessId) });
     },
   });
+
+  const avatarUrls = useAvatarUrls((team.data ?? []).map((m) => m.avatarPath));
 
   const results = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
@@ -186,9 +196,30 @@ export function EmployeesScreen() {
                         ? () => setAssigning(rosterById.get(member.membershipId)!)
                         : undefined
                     }
-                    leading={<Avatar name={member.fullName} />}
+                    leading={
+                      <Avatar
+                        name={member.fullName}
+                        uri={member.avatarPath ? avatarUrls.data?.[member.avatarPath] : null}
+                      />
+                    }
                     trailing={
                       <>
+                        {actor &&
+                        canRenameMember(actor, {
+                          membershipId: member.membershipId,
+                          role: member.role,
+                          locationId: member.locationId,
+                        }) ? (
+                          <IconButton
+                            testID={`team-edit-name-${member.membershipId}`}
+                            icon="create-outline"
+                            accessibilityLabel={`${t('team.editName')}: ${member.fullName}`}
+                            onPress={() => {
+                              rename.reset();
+                              setRenaming(member);
+                            }}
+                          />
+                        ) : null}
                         {member.role !== 'employee' ? (
                           <Badge label={t(`roles.${member.role}`)} tone="accent" />
                         ) : null}
@@ -226,6 +257,10 @@ export function EmployeesScreen() {
         </>
       )}
 
+      {membership ? (
+        <ChangeRequestReview businessId={businessId} ownMembershipId={membership.id} />
+      ) : null}
+
       <Section title={t('invitations.pending')}>
         {revoke.isError ? <Notice tone="danger" message={t(errorKey(revoke.error))} /> : null}
         {invitations.isPending ? (
@@ -262,6 +297,23 @@ export function EmployeesScreen() {
           </Card>
         )}
       </Section>
+      <EditNameSheet
+        visible={renaming !== null}
+        testID="team-edit-name-sheet"
+        title={t('team.editNameTitle', { name: renaming?.fullName ?? '' })}
+        note={t('team.editNameAudited')}
+        initialName={renaming?.fullName ?? ''}
+        saving={rename.isPending}
+        error={rename.error}
+        onSubmit={(fullName) =>
+          renaming &&
+          rename.mutate(
+            { membershipId: renaming.membershipId, fullName },
+            { onSuccess: () => setRenaming(null) },
+          )
+        }
+        onClose={() => setRenaming(null)}
+      />
       {catalog.data ? (
         <MemberAssignmentSheet
           member={assigning}

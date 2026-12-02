@@ -42,6 +42,7 @@ export type Database = {
       };
       businesses: {
         Row: {
+          audit_log_retention_days: number;
           city: string | null;
           country_code: string;
           created_at: string;
@@ -49,6 +50,7 @@ export type Database = {
           id: string;
           industry: Database['public']['Enums']['business_industry'] | null;
           name: string;
+          notification_retention_days: number;
           pdf_retention_days: number;
           postal_code: string | null;
           street_address: string | null;
@@ -57,6 +59,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          audit_log_retention_days?: number;
           city?: string | null;
           country_code?: string;
           created_at?: string;
@@ -64,6 +67,7 @@ export type Database = {
           id?: string;
           industry?: Database['public']['Enums']['business_industry'] | null;
           name: string;
+          notification_retention_days?: number;
           pdf_retention_days?: number;
           postal_code?: string | null;
           street_address?: string | null;
@@ -71,6 +75,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          audit_log_retention_days?: number;
           city?: string | null;
           country_code?: string;
           created_at?: string;
@@ -78,6 +83,7 @@ export type Database = {
           id?: string;
           industry?: Database['public']['Enums']['business_industry'] | null;
           name?: string;
+          notification_retention_days?: number;
           pdf_retention_days?: number;
           postal_code?: string | null;
           street_address?: string | null;
@@ -501,6 +507,7 @@ export type Database = {
           location_id: string;
           match_candidates: NonNullable<Json>;
           matched_membership_id: string | null;
+          metadata: NonNullable<Json>;
           page: number;
           review_status: Database['public']['Enums']['import_row_status'];
           row_index: number;
@@ -528,6 +535,7 @@ export type Database = {
           location_id: string;
           match_candidates?: NonNullable<Json>;
           matched_membership_id?: string | null;
+          metadata?: NonNullable<Json>;
           page?: number;
           review_status?: Database['public']['Enums']['import_row_status'];
           row_index: number;
@@ -554,6 +562,7 @@ export type Database = {
           location_id?: string;
           match_candidates?: NonNullable<Json>;
           matched_membership_id?: string | null;
+          metadata?: NonNullable<Json>;
           page?: number;
           review_status?: Database['public']['Enums']['import_row_status'];
           row_index?: number;
@@ -748,8 +757,87 @@ export type Database = {
           },
         ];
       };
+      profile_change_requests: {
+        Row: {
+          business_id: string;
+          created_at: string;
+          field: string;
+          id: string;
+          membership_id: string;
+          reason: string | null;
+          requested_by: string | null;
+          requested_value: string;
+          review_note: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          status: Database['public']['Enums']['change_request_status'];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_id: string;
+          created_at?: string;
+          field: string;
+          id?: string;
+          membership_id: string;
+          reason?: string | null;
+          requested_by?: string | null;
+          requested_value: string;
+          review_note?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: Database['public']['Enums']['change_request_status'];
+          updated_at?: string;
+        };
+        Update: {
+          business_id?: string;
+          created_at?: string;
+          field?: string;
+          id?: string;
+          membership_id?: string;
+          reason?: string | null;
+          requested_by?: string | null;
+          requested_value?: string;
+          review_note?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: Database['public']['Enums']['change_request_status'];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'profile_change_requests_business_id_fkey';
+            columns: ['business_id'];
+            isOneToOne: false;
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'profile_change_requests_membership_fkey';
+            columns: ['business_id', 'membership_id'];
+            isOneToOne: false;
+            referencedRelation: 'memberships';
+            referencedColumns: ['business_id', 'id'];
+          },
+          {
+            foreignKeyName: 'profile_change_requests_requested_by_fkey';
+            columns: ['requested_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'profile_change_requests_reviewed_by_fkey';
+            columns: ['reviewed_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       profiles: {
         Row: {
+          avatar_path: string | null;
           created_at: string;
           email: string | null;
           full_name: string;
@@ -759,6 +847,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          avatar_path?: string | null;
           created_at?: string;
           email?: string | null;
           full_name?: string;
@@ -767,6 +856,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          avatar_path?: string | null;
           created_at?: string;
           email?: string | null;
           full_name?: string;
@@ -873,6 +963,65 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'profiles';
             referencedColumns: ['id'];
+          },
+        ];
+      };
+      roster_name_aliases: {
+        Row: {
+          alias: string;
+          business_id: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          ignored: boolean;
+          location_id: string;
+          membership_id: string | null;
+          source: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          alias: string;
+          business_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          ignored?: boolean;
+          location_id: string;
+          membership_id?: string | null;
+          source?: string;
+        };
+        Update: {
+          alias?: string;
+          business_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          ignored?: boolean;
+          location_id?: string;
+          membership_id?: string | null;
+          source?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'roster_name_aliases_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'roster_name_aliases_location_fkey';
+            columns: ['business_id', 'location_id'];
+            isOneToOne: false;
+            referencedRelation: 'locations';
+            referencedColumns: ['business_id', 'id'];
+          },
+          {
+            foreignKeyName: 'roster_name_aliases_membership_fkey';
+            columns: ['business_id', 'membership_id'];
+            isOneToOne: false;
+            referencedRelation: 'memberships';
+            referencedColumns: ['business_id', 'id'];
           },
         ];
       };
@@ -1070,7 +1219,8 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      accept_invitation: { Args: { p_token: string }; Returns: string };
+      accept_invitation: { Args: { p_full_name?: string; p_token: string }; Returns: string };
+      cancel_change_request: { Args: { p_request_id: string }; Returns: undefined };
       claim_push_batch: {
         Args: { p_limit?: number };
         Returns: {
@@ -1111,6 +1261,20 @@ export type Database = {
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       enqueue_shift_reminders: { Args: { p_now?: string }; Returns: number };
       export_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_business_usage: {
+        Args: { p_business_id: string };
+        Returns: {
+          audit_logs: number;
+          locations: number;
+          members: number;
+          notifications: number;
+          pdf_imports: number;
+          schedules: number;
+          shifts: number;
+          storage_bytes: number;
+          storage_objects: number;
+        }[];
+      };
       get_invitation: {
         Args: { p_token: string };
         Returns: {
@@ -1121,6 +1285,7 @@ export type Database = {
           role: Database['public']['Enums']['membership_role'];
         }[];
       };
+      list_orphaned_avatars: { Args: { p_limit?: number }; Returns: string[] };
       pending_push_receipts: {
         Args: { p_limit?: number };
         Returns: {
@@ -1139,6 +1304,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      review_change_request: {
+        Args: { p_approve: boolean; p_note?: string; p_request_id: string };
+        Returns: undefined;
+      };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
       save_shift: {
         Args: {
@@ -1153,7 +1322,17 @@ export type Database = {
         };
         Returns: string;
       };
+      set_member_display_name: {
+        Args: { p_full_name: string; p_membership_id: string };
+        Returns: undefined;
+      };
+      set_my_avatar: { Args: { p_path: string }; Returns: string };
+      submit_change_request: {
+        Args: { p_field: string; p_reason?: string; p_requested_value: string };
+        Returns: string;
+      };
       unregister_push_device: { Args: { p_installation_id: string }; Returns: undefined };
+      update_my_display_name: { Args: { p_full_name: string }; Returns: undefined };
     };
     Enums: {
       business_industry:
@@ -1165,6 +1344,7 @@ export type Database = {
         | 'manufacturing'
         | 'services'
         | 'other';
+      change_request_status: 'pending' | 'approved' | 'rejected' | 'cancelled';
       employment_type: 'full_time' | 'part_time' | 'marginal' | 'apprentice' | 'other';
       import_row_status: 'pending' | 'approved' | 'rejected' | 'imported';
       invitation_status: 'pending' | 'accepted' | 'revoked';
@@ -1303,6 +1483,7 @@ export const Constants = {
         'services',
         'other',
       ],
+      change_request_status: ['pending', 'approved', 'rejected', 'cancelled'],
       employment_type: ['full_time', 'part_time', 'marginal', 'apprentice', 'other'],
       import_row_status: ['pending', 'approved', 'rejected', 'imported'],
       invitation_status: ['pending', 'accepted', 'revoked'],

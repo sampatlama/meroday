@@ -57,6 +57,21 @@ export function errorKey(error: unknown): TranslationKey {
   const code = typeof e.code === 'string' ? e.code : '';
 
   if (code in IMPORT_CODES) return IMPORT_CODES[code] as TranslationKey;
+  if (code === 'avatar_unsupportedType') return 'errors.avatarUnsupportedType';
+  if (code === 'avatar_tooLarge') return 'errors.avatarTooLarge';
+  if (code === 'same_email') return 'errors.sameEmail';
+  // Storage rejects files over the bucket limit (413) or of another type.
+  if (
+    e.status === 413 ||
+    e.status === '413' ||
+    message.includes('exceeded the maximum allowed size')
+  )
+    return 'errors.avatarTooLarge';
+  if (message.toLowerCase().includes('mime type')) return 'errors.avatarUnsupportedType';
+  if (message.includes('can only be changed by your business')) return 'errors.nameLocked';
+  if (message.includes('invalid display name')) return 'errors.invalidName';
+  if (message.includes('already handled')) return 'errors.requestHandled';
+  if (message.includes('too many open change requests')) return 'errors.tooManyRequests';
   if (message.includes('already published; imported shifts')) return 'errors.importPublished';
   if (
     message.includes('must be approved or rejected') ||
@@ -74,6 +89,7 @@ export function errorKey(error: unknown): TranslationKey {
   if (message.includes('archived schedule')) return 'errors.scheduleArchived';
   if (message.includes('within the schedule week')) return 'errors.outsideWeek';
   if (code === '23P01') return 'errors.overlap';
+  if (message.includes('already belongs to')) return 'errors.alreadyInBusiness';
   if (message.includes('already a member')) return 'errors.alreadyMember';
   if (message.includes('only owner of a business')) return 'errors.soleOwner';
   if (code && code in AUTH_CODES) return AUTH_CODES[code] as TranslationKey;

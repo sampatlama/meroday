@@ -57,6 +57,14 @@
           "enableBackgroundRemoteNotifications": false
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Meroday lets you choose a photo from your library as your profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "@sentry/react-native/expo"
     ],
     "experiments": {

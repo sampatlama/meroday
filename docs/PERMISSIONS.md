@@ -27,45 +27,52 @@ Only **active** memberships grant anything. A deactivated member loses access im
 
 ✅ allowed · 🔸 limited (see note) · — denied
 
-| Table / action                                                 |                                          Owner                                           |              Manager (in scope)               |                     Employee                      | Other business / outsider |
-| -------------------------------------------------------------- | :--------------------------------------------------------------------------------------: | :-------------------------------------------: | :-----------------------------------------------: | :-----------------------: |
-| **businesses** read                                            |                                            ✅                                            |                      ✅                       |                        ✅                         |             —             |
-| businesses update (name, country, timezone, industry, address) |                                            ✅                                            |                       —                       |                         —                         |             —             |
-| businesses create                                              |       via `create_business` (any signed-in user becomes owner of the new business)       |                                               |                                                   |                           |
-| **locations** read                                             |                                            ✅                                            |                      ✅                       |                        ✅                         |             —             |
-| locations create/update/delete                                 |                                            ✅                                            |                       —                       |                         —                         |             —             |
-| **departments, positions** read                                |                                            ✅                                            |                      ✅                       |                        ✅                         |             —             |
-| departments, positions write                                   |                                            ✅                                            |                       —                       |                         —                         |             —             |
-| **memberships** read                                           |                                          ✅ all                                          |              ✅ all in business               |                    🔸 own only                    |             —             |
-| memberships update (role, status, location)                    |                                           ✅ ¹                                           |                       —                       |                         —                         |             —             |
-| memberships insert/delete                                      | only through `create_business` / `accept_invitation`; never deleted (deactivate instead) |                                               |                                                   |                           |
-| **employee_details** read                                      |                                            ✅                                            |             ✅ employees in scope             |                    🔸 own only                    |             —             |
-| employee_details write                                         |                                            ✅                                            |             ✅ employees in scope             |                         —                         |             —             |
-| **profiles** read                                              |                                        ✅ members                                        |                  ✅ members                   |             🔸 self + owners/managers             |       🔸 self only        |
-| profiles update                                                |                              🔸 own name and language only                               |                    🔸 own                     |                      🔸 own                       |          🔸 own           |
-| **invitations** read                                           |                                            ✅                                            |       🔸 employee invitations in scope        |                         —                         |             —             |
-| create (`create_invitation`)                                   |                                  ✅ manager or employee                                  |      🔸 employee, to a location in scope      |                         —                         |             —             |
-| revoke (`revoke_invitation`)                                   |                                            ✅                                            |          🔸 those they could create           |                         —                         |             —             |
-| accept (`accept_invitation`)                                   |             the invited person only (token **and** matching confirmed email)             |                                               |                                                   |                           |
-| **schedules** read                                             |                                            ✅                                            | ✅ all statuses in scope; published elsewhere |            🔸 published/archived only             |             —             |
-| schedules create                                               |                                            ✅                                            |         ✅ in scope (always as draft)         |                         —                         |             —             |
-| schedules update (`status`)                                    |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
-| schedules delete                                               |                                        🔸 drafts                                         |              🔸 drafts in scope               |                         —                         |             —             |
-| **shifts** read                                                |                                            ✅                                            |                  ✅ in scope                  | 🔸 **own shifts in published/archived schedules** |             —             |
-| shifts create/update/delete                                    |                                           ✅ ²                                           |                 ✅ in scope ²                 |                         —                         |             —             |
-| **shift_breaks** read                                          |                                            ✅                                            |                  ✅ in scope                  |          🔸 breaks of own visible shifts          |             —             |
-| shift_breaks write                                             |                                           ✅ ²                                           |                 ✅ in scope ²                 |                         —                         |             —             |
-| **pdf_imports** read/create/delete                             |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
-| pdf_imports update                                             |                                 🔸 `schedule_id` only ³                                  |            🔸 `schedule_id` only ³            |                         —                         |             —             |
-| pdf_imports delete                                             |                                  🔸 not when completed                                   |        🔸 in scope, not when completed        |                         —                         |             —             |
-| **pdf_import_rows** read                                       |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
-| pdf_import_rows update                                         |                        🔸 employee, date, times, break, status ⁴                         |                 🔸 in scope ⁴                 |                         —                         |             —             |
-| confirm import (`confirm_pdf_import`)                          |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
-| **roster-imports bucket** read/upload/delete                   |                                            ✅                                            |            ✅ own location folders            |                         —                         |             —             |
-| **notifications** read                                         |                                          🔸 own                                          |                    🔸 own                     |                      🔸 own                       |             —             |
-| notifications update                                           |                                  🔸 own `read_at` only                                   |               🔸 own `read_at`                |                 🔸 own `read_at`                  |             —             |
-| **audit_logs** read                                            |                                            ✅                                            |                       —                       |                         —                         |             —             |
-| audit_logs write                                               |                                    — (triggers only)                                     |                       —                       |                         —                         |             —             |
+| Table / action                                                     |                                          Owner                                           |              Manager (in scope)               |                     Employee                      | Other business / outsider |
+| ------------------------------------------------------------------ | :--------------------------------------------------------------------------------------: | :-------------------------------------------: | :-----------------------------------------------: | :-----------------------: |
+| **businesses** read                                                |                                            ✅                                            |                      ✅                       |                        ✅                         |             —             |
+| businesses update (name, country, timezone, industry, address)     |                                            ✅                                            |                       —                       |                         —                         |             —             |
+| businesses create                                                  |       via `create_business` (any signed-in user becomes owner of the new business)       |                                               |                                                   |                           |
+| **locations** read                                                 |                                            ✅                                            |                      ✅                       |                        ✅                         |             —             |
+| locations create/update/delete                                     |                                            ✅                                            |                       —                       |                         —                         |             —             |
+| **departments, positions** read                                    |                                            ✅                                            |                      ✅                       |                        ✅                         |             —             |
+| departments, positions write                                       |                                            ✅                                            |                       —                       |                         —                         |             —             |
+| **memberships** read                                               |                                          ✅ all                                          |              ✅ all in business               |                    🔸 own only                    |             —             |
+| memberships update (role, status, location)                        |                                           ✅ ¹                                           |                       —                       |                         —                         |             —             |
+| memberships insert/delete                                          | only through `create_business` / `accept_invitation`; never deleted (deactivate instead) |                                               |                                                   |                           |
+| **employee_details** read                                          |                                            ✅                                            |             ✅ employees in scope             |                    🔸 own only                    |             —             |
+| employee_details write                                             |                                            ✅                                            |             ✅ employees in scope             |                         —                         |             —             |
+| **profiles** read                                                  |                                        ✅ members                                        |                  ✅ members                   |             🔸 self + owners/managers             |       🔸 self only        |
+| profiles name (`update_my_display_name`)                           |                                          🔸 own                                          |                    🔸 own                     | — (chosen at registration / `accept_invitation`)  |   🔸 own (no business)    |
+| member name (`set_member_display_name`, audited)                   |                                 ✅ managers & employees                                  |             🔸 employees in scope             |                         —                         |             —             |
+| profiles language (`preferred_locale`)                             |                                          🔸 own                                          |                    🔸 own                     |                      🔸 own                       |          🔸 own           |
+| profile picture (`set_my_avatar`, `avatars` bucket write)          |                                          🔸 own                                          |                    🔸 own                     |                      🔸 own                       |          🔸 own           |
+| profile picture read                                               |                                        ✅ members                                        |                  ✅ members                   |             🔸 self + owners/managers             |       🔸 self only        |
+| **profile_change_requests** read                                   |                                         ✅ all ¹                                         |          🔸 own + employees in scope          |                    🔸 own only                    |             —             |
+| submit / cancel (`submit_change_request`, `cancel_change_request`) |                                          🔸 own                                          |                    🔸 own                     |                      🔸 own                       |             —             |
+| review (`review_change_request`)                                   |                                   ✅ (not own request)                                   |    🔸 employees in scope (not own request)    |                         —                         |             —             |
+| **invitations** read                                               |                                            ✅                                            |       🔸 employee invitations in scope        |                         —                         |             —             |
+| create (`create_invitation`)                                       |                                  ✅ manager or employee                                  |      🔸 employee, to a location in scope      |                         —                         |             —             |
+| revoke (`revoke_invitation`)                                       |                                            ✅                                            |          🔸 those they could create           |                         —                         |             —             |
+| accept (`accept_invitation`)                                       |             the invited person only (token **and** matching confirmed email)             |                                               |                                                   |                           |
+| **schedules** read                                                 |                                            ✅                                            | ✅ all statuses in scope; published elsewhere |            🔸 published/archived only             |             —             |
+| schedules create                                                   |                                            ✅                                            |         ✅ in scope (always as draft)         |                         —                         |             —             |
+| schedules update (`status`)                                        |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
+| schedules delete                                                   |                                        🔸 drafts                                         |              🔸 drafts in scope               |                         —                         |             —             |
+| **shifts** read                                                    |                                            ✅                                            |                  ✅ in scope                  | 🔸 **own shifts in published/archived schedules** |             —             |
+| shifts create/update/delete                                        |                                           ✅ ²                                           |                 ✅ in scope ²                 |                         —                         |             —             |
+| **shift_breaks** read                                              |                                            ✅                                            |                  ✅ in scope                  |          🔸 breaks of own visible shifts          |             —             |
+| shift_breaks write                                                 |                                           ✅ ²                                           |                 ✅ in scope ²                 |                         —                         |             —             |
+| **pdf_imports** read/create/delete                                 |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
+| pdf_imports update                                                 |                                 🔸 `schedule_id` only ³                                  |            🔸 `schedule_id` only ³            |                         —                         |             —             |
+| pdf_imports delete                                                 |                                  🔸 not when completed                                   |        🔸 in scope, not when completed        |                         —                         |             —             |
+| **pdf_import_rows** read                                           |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
+| pdf_import_rows update                                             |                        🔸 employee, date, times, break, status ⁴                         |                 🔸 in scope ⁴                 |                         —                         |             —             |
+| confirm import (`confirm_pdf_import`)                              |                                            ✅                                            |                  ✅ in scope                  |                         —                         |             —             |
+| **roster-imports bucket** read/upload/delete                       |                                            ✅                                            |            ✅ own location folders            |                         —                         |             —             |
+| **notifications** read                                             |                                          🔸 own                                          |                    🔸 own                     |                      🔸 own                       |             —             |
+| notifications update                                               |                                  🔸 own `read_at` only                                   |               🔸 own `read_at`                |                 🔸 own `read_at`                  |             —             |
+| **audit_logs** read                                                |                                            ✅                                            |                       —                       |                         —                         |             —             |
+| audit_logs write                                                   |                                    — (triggers only)                                     |                       —                       |                         —                         |             —             |
 
 ¹ Owners can't change their own role, and the last active owner can't be demoted or deactivated.
 ² Not in archived schedules.
@@ -77,19 +84,19 @@ Only **active** memberships grant anything. A deactivated member loses access im
 Clients can only write the columns granted to them. Everything else is set by defaults or
 triggers, and an attempt to write it fails with `permission denied`:
 
-| Table                   | Client-writable columns                                                 |
-| ----------------------- | ----------------------------------------------------------------------- |
-| profiles                | `full_name`, `preferred_locale`                                         |
-| businesses              | `name`, `country_code`, `timezone`                                      |
-| locations               | `business_id` (insert only), `name`, `address`, `timezone`, `is_active` |
-| memberships             | `role`, `status`, `location_id`                                         |
-| employee_details        | keys on insert; contract fields                                         |
-| schedules               | `business_id`, `location_id`, `week_start` (insert), `status`           |
-| shifts                  | keys (insert), `membership_id`, `position_id`, times, `notes`, `status` |
-| shift_breaks            | keys (insert), times, `is_paid`                                         |
-| pdf_imports             | keys, `storage_path`, file metadata (insert), `schedule_id`             |
-| notifications           | `read_at`                                                               |
-| invitations, audit_logs | none (RPC / trigger only)                                               |
+| Table                                            | Client-writable columns                                                                   |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| profiles                                         | `preferred_locale` (name and picture only through RPCs; a trigger rejects direct changes) |
+| businesses                                       | `name`, `country_code`, `timezone`                                                        |
+| locations                                        | `business_id` (insert only), `name`, `address`, `timezone`, `is_active`                   |
+| memberships                                      | `role`, `status`, `location_id`                                                           |
+| employee_details                                 | keys on insert; contract fields                                                           |
+| schedules                                        | `business_id`, `location_id`, `week_start` (insert), `status`                             |
+| shifts                                           | keys (insert), `membership_id`, `position_id`, times, `notes`, `status`                   |
+| shift_breaks                                     | keys (insert), times, `is_paid`                                                           |
+| pdf_imports                                      | keys, `storage_path`, file metadata (insert), `schedule_id`                               |
+| notifications                                    | `read_at`                                                                                 |
+| invitations, audit_logs, profile_change_requests | none (RPC / trigger only)                                                                 |
 
 Clients can never write `published_at`/`published_by`, `created_by`, `uploaded_by`,
 extraction results, notification content or audit entries. `invitations.token_hash` can't
@@ -123,11 +130,49 @@ even be **read**: select explicit columns from `invitations`, not `*`.
    the person is re-invited.
 6. Token hashes are excluded from audit log entries and are not readable by any client.
 
+## Display names
+
+- Employees choose their name when registering and can confirm or change it in
+  `accept_invitation(token, full_name)`. Once their active membership is an employee one,
+  `update_my_display_name` refuses (`private.is_name_locked`) and the column has no client
+  UPDATE privilege; `profiles_guard_update` rejects any direct change of `full_name`, `email`
+  or `avatar_path` by `authenticated` as a second line of defence.
+- `set_member_display_name` (rules in `private.can_rename_membership`): owners rename managers
+  and employees of their business, managers rename employees in their location scope. Nobody
+  renames an owner but that owner. Each rename writes an `audit_logs` row (`table_name =
+'profiles'`, old and new name, membership id). User ids and memberships never change.
+- `profiles` is the source of truth. The RPCs mirror the name into `auth.users` metadata; the
+  app never reads the name from auth metadata (users can write their own metadata).
+- Employees ask for corrections of restricted data with `submit_change_request`; reviewers in
+  scope approve or reject. Approving a `full_name` request applies the same rename rules.
+
 ## Storage
+
+Bucket `avatars` is private (JPEG/PNG/WebP, 2 MB). Object names are `<user_id>/<uuid>.<ext>`:
+users may only insert/delete in their own folder, there is no UPDATE policy, and reading
+follows `private.can_view_profile`. The app shows pictures through short-lived signed URLs.
+`set_my_avatar` points the profile at an existing object in the caller's folder and returns the
+previous path, which the app deletes; `pdf-retention` removes leftovers listed by
+`list_orphaned_avatars()` (service role only).
 
 Bucket `roster-imports` is private. The policies parse the object name
 `<business_id>/<location_id>/<file>` and require `can_manage_location(business_id, location_id)`.
 Malformed names and `..` are rejected. No update policy exists, so files are immutable.
+
+## Account deletion and sessions
+
+`delete_my_account()` is available to every role and deletes the account for real (no
+deactivation): the auth user, profile, memberships, employee details, change requests,
+notifications and devices; every session and refresh token is revoked. The app removes the
+user's picture files first. Shifts in non-archived schedules stay as open shifts; audit
+entries keep what changed but lose the actor, names, phone numbers, employee numbers and
+request texts. Sole owners must hand over ownership first. The public web page
+`/delete-account` offers the same flow for Google Play. Deleting the account is not a
+resignation; employees cannot deactivate their own membership.
+
+Sessions: the app offers sign-out on this device (`local`), on all other devices (`others`)
+and everywhere (`global`). Revoked devices keep their current access token until it expires
+(at most one hour). Per-device session management is intentionally not built yet.
 
 ## Service role
 

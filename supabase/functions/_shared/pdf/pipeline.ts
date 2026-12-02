@@ -1,8 +1,7 @@
-import { parseRoster } from '../roster/interpret.ts';
-import type { Member, PageText, ParseResult } from '../roster/types.ts';
-
 import { extractPdfText, needsOcr } from './extract.ts';
 import { OcrUnavailableError, type OcrProvider } from './ocr.ts';
+import { parseRoster } from '../roster/interpret.ts';
+import type { Member, PageText, ParseResult } from '../roster/types.ts';
 
 export interface PipelineResult {
   method: 'text' | 'ocr';
@@ -17,17 +16,33 @@ export interface PipelineResult {
  */
 export async function runPdfPipeline(
   bytes: Uint8Array,
-  options: { members: readonly Member[]; reference: string; ocr: OcrProvider | null },
+  options: {
+    members: readonly Member[];
+    reference: string;
+    ocr: OcrProvider | null;
+    filename?: string | null;
+    ignoredLabels?: readonly string[];
+  },
 ): Promise<PipelineResult> {
   const extracted = await extractPdfText(bytes);
   let pages = extracted.pages;
   let method: 'text' | 'ocr' = 'text';
   if (needsOcr(pages)) {
     if (!options.ocr) throw new OcrUnavailableError();
-    pages = await options.ocr.recognize(bytes, extracted.pageCount);
+    const recognized = await options.ocr.recognize(bytes, extracted.pageCount);
+    // Pages that were blank in the file stay blank; OCR noise on them is not a roster.
+    pages = recognized.map((p) => {
+      const original = extracted.pages.find((o) => o.pageNumber === p.pageNumber);
+      return original?.kind === 'blank' ? { ...p, items: [], kind: 'blank' as const } : p;
+    });
     method = 'ocr';
   }
-  const parsed = parseRoster(pages, { members: options.members, reference: options.reference });
+  const parsed = parseRoster(pages, {
+    members: options.members,
+    reference: options.reference,
+    filename: options.filename,
+    ignoredLabels: options.ignoredLabels,
+  });
   return { method, pageCount: extracted.pageCount, pages, parsed };
 }
 

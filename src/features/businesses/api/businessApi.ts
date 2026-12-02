@@ -122,6 +122,8 @@ export interface MyProfile {
   id: string;
   email: string | null;
   fullName: string;
+  preferredLocale: 'de' | 'en';
+  avatarPath: string | null;
 }
 
 export async function fetchMyProfile(
@@ -130,9 +132,15 @@ export async function fetchMyProfile(
 ): Promise<MyProfile> {
   const { data, error } = await client
     .from('profiles')
-    .select('id, email, full_name')
+    .select('id, email, full_name, preferred_locale, avatar_path')
     .eq('id', userId)
     .single();
   if (error) throw error;
-  return { id: data.id, email: data.email, fullName: data.full_name };
+  return {
+    id: data.id,
+    email: data.email,
+    fullName: data.full_name,
+    preferredLocale: data.preferred_locale === 'en' ? 'en' : 'de',
+    avatarPath: data.avatar_path,
+  };
 }

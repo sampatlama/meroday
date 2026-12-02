@@ -101,3 +101,47 @@ export function parseAuthRedirectUrl(url: string): Record<string, string> {
   }
   return result;
 }
+
+/**
+ * Starts a login-email change. Supabase sends confirmation links (to both the current and
+ * the new address when "secure email change" is on); `auth.users.email`, and with it
+ * `profiles.email`, change only after confirmation.
+ */
+export async function requestEmailChange(
+  client: AppSupabaseClient,
+  input: { currentEmail: string; newEmail: string; redirectTo: string },
+): Promise<void> {
+  if (input.newEmail.trim().toLowerCase() === input.currentEmail.trim().toLowerCase()) {
+    throw Object.assign(new Error('same email'), { code: 'same_email' });
+  }
+  const { error } = await client.auth.updateUser(
+    { email: input.newEmail.trim().toLowerCase() },
+    { emailRedirectTo: input.redirectTo },
+  );
+  if (error) throw error;
+}
+
+/** Re-checks the current password before setting a new one (a stolen session is not enough). */
+export async function changePassword(
+  client: AppSupabaseClient,
+  input: { email: string; currentPassword: string; newPassword: string },
+): Promise<void> {
+  const { error: authError } = await client.auth.signInWithPassword({
+    email: input.email,
+    password: input.currentPassword,
+  });
+  if (authError) throw authError;
+  await updatePassword(client, input.newPassword);
+}
+
+/**
+ * Ends sessions on the server. 'others' keeps this device signed in; 'global' ends every
+ * session including this one. Revoked devices lose access when their access token expires.
+ */
+export async function signOutSessions(
+  client: AppSupabaseClient,
+  scope: 'others' | 'global',
+): Promise<void> {
+  const { error } = await client.auth.signOut({ scope });
+  if (error) throw error;
+}

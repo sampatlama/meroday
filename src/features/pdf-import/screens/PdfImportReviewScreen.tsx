@@ -35,6 +35,7 @@ import {
   processImport,
   updateImportRows,
   type ConfirmResult,
+  type ImportDocument,
   type ImportRowRecord,
 } from '../api/importApi';
 import { RowCard } from '../components/RowCard';
@@ -156,6 +157,7 @@ export function PdfImportReviewScreen() {
             <Badge label={t('pdfImport.week', { date: formatDayMonth(imp.weekStart, locale) })} />
           ) : null}
         </View>
+        <DocumentNotes document={imp.summary?.document ?? null} />
         {imp.fileDeleted ? (
           <AppText variant="caption" tone="muted">
             {t('pdfImport.fileDeleted')}
@@ -295,12 +297,51 @@ export function PdfImportReviewScreen() {
         members={members.data ?? []}
         onClose={() => setEditing(null)}
         invalidateKey={rowsKey}
+        scope={{ businessId: imp.businessId, locationId: imp.locationId }}
       />
     </Screen>
   );
 }
 
+/** Facts from the PDF that are not shifts: opening hours, notes, skipped pages. */
+function DocumentNotes({ document }: { document: ImportDocument | null }) {
+  const { t } = useTranslation();
+  if (!document) return null;
+  const hours = [
+    ...new Set(
+      (document.openingHours ?? [])
+        .filter((h) => h.open && h.close)
+        .map((h) => `${h.open}–${h.close}`),
+    ),
+  ];
+  const blank = (document.skippedPages ?? []).filter((p) => p.reason === 'blank');
+  const notes = (document.notes ?? []).filter((n) => n.trim().length > 0);
+  if (hours.length === 0 && blank.length === 0 && notes.length === 0) return null;
+  return (
+    <View testID="import-document-notes" style={styles.docNotes}>
+      {hours.length > 0 ? (
+        <AppText variant="caption" tone="secondary">
+          {t('pdfImport.openingHours', { hours: hours.join(', ') })}
+        </AppText>
+      ) : null}
+      {notes.map((note, i) => (
+        <AppText key={i} variant="caption" tone="secondary">
+          {t('pdfImport.pdfNote', { text: note })}
+        </AppText>
+      ))}
+      {blank.length > 0 ? (
+        <AppText variant="caption" tone="muted">
+          {t('pdfImport.blankPages', { pages: blank.map((p) => p.page).join(', ') })}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  docNotes: {
+    gap: spacing.xxs,
+  },
   flex: {
     flex: 1,
   },

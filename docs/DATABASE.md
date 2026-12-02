@@ -241,11 +241,20 @@ One extracted shift per row, reviewed before anything is created.
 | `extracted_name`, `matched_membership_id`   | text, uuid        | Same-business membership FK; null = unmatched                       |
 | `match_candidates`                          | jsonb             | `[{membershipId, name, score}]`                                     |
 | `shift_date`, `start_time`, `end_time`      | date, time        | Local times; end ≤ start = overnight                                |
-| `break_minutes`, `break_start`, `break_end` | int, time         | Break info if printed                                               |
+| `break_minutes`, `break_start`, `break_end` | int, time         | Break info; managers may edit the start, `break_end` follows        |
 | `confidence`                                | numeric(4,3)      | 0–1                                                                 |
 | `review_status`                             | import_row_status | `pending` → `approved`/`rejected` → `imported` (only by confirming) |
 | `validation_errors`                         | jsonb             | `[{code, severity}]`; blocking codes recomputed by trigger          |
 | `created_shift_id`, `edited_at/by`          | uuid, …           | Shift created at confirmation; last reviewer (from the session)     |
+| `metadata`                                  | jsonb             | Server-only extraction facts (colour, bar, printed hours, …)        |
+
+### roster_name_aliases
+
+Names printed in a location's rosters: a member's nickname (`Sam` → Sampat Lama) or a label to
+ignore (a visiting manager). Unique per location, case-insensitive. Managers of the location can
+read, add (`source = 'manual'`) and delete. Rows with `source = 'learned'` are written only by
+the `pdf_import_rows_learn_alias` trigger, when a row is imported with an employee the manager
+chose instead of the automatic match. Exactly one of `membership_id` / `ignored` is set.
 
 ### notifications
 
@@ -290,12 +299,17 @@ foreign key**, so history survives deletes. The table is append-only for clients
 | `create_business(p_name, p_industry, p_street_address, p_postal_code, p_city, p_country_code = 'AT', p_timezone = 'Europe/Vienna') → uuid` | Creates the business and the caller's owner membership atomically                                                                                      |
 | `get_invitation(token) → (business_name, location_name, role, email, expires_at)`                                                          | Invite-link preview; callable signed out; empty for invalid/used/revoked/expired tokens                                                                |
 | `create_invitation(business_id, email, role, location_id) → (invitation_id, token, expires_at)`                                            | Returns the raw token **once**; only its hash is stored                                                                                                |
-| `accept_invitation(token) → membership_id`                                                                                                 | Requires the token **and** a confirmed account email equal to the invited email                                                                        |
+| `accept_invitation(token, full_name?) → membership_id`                                                                                     | Requires the token **and** a confirmed account email equal to the invited email. Optional name chosen by the invitee (validated)                       |
 | `revoke_invitation(invitation_id)`                                                                                                         | Revokes a pending invitation                                                                                                                           |
 | `save_shift(shift_id, schedule_id, membership_id, position_id, starts_at, ends_at, notes, breaks) → uuid`                                  | Creates/updates a shift and replaces its breaks atomically (null employee = open shift)                                                                |
 | `publish_schedule(schedule_id) → timestamptz`                                                                                              | Validates a draft (active members, working time) and publishes; notifies employees                                                                     |
 | `confirm_pdf_import(import_id) → {created, duplicates, schedule_ids}`                                                                      | Turns approved import rows into **draft** shifts in one transaction; see PDF_IMPORT.md                                                                 |
 | `delete_my_account()`                                                                                                                      | Deletes the caller's account (re-auth in the app). Refuses for a sole owner. Shifts become open shifts; audit log and invitation emails are anonymised |
+| `update_my_display_name(full_name)`                                                                                                        | Own name; refused while the caller's active membership is `employee`                                                                                   |
+| `set_member_display_name(membership_id, full_name)`                                                                                        | Owner → managers/employees, manager → employees in scope; audited                                                                                      |
+| `set_my_avatar(path) → previous_path`                                                                                                      | Points the profile at an own object in the `avatars` bucket (null removes)                                                                             |
+| `submit_change_request` / `cancel_change_request` / `review_change_request`                                                                | Correction requests for restricted data (table `profile_change_requests`)                                                                              |
+| `list_orphaned_avatars(limit)`                                                                                                             | Service role only: unreferenced picture files for the retention job                                                                                    |
 | `export_my_data() → jsonb`                                                                                                                 | The caller's own data as JSON (RLS applies; no push tokens)                                                                                            |
 | `register_push_device(installation_id, expo_push_token, platform, app_version)` / `unregister_push_device(installation_id)`                | Store/remove this installation's push token for the caller (see NOTIFICATIONS.md)                                                                      |
 
@@ -315,23 +329,25 @@ Service-role only (used by the `send-push` Edge Function): `enqueue_shift_remind
 
 ### Triggers
 
-| Trigger                                        | Effect                                                                 |
-| ---------------------------------------------- | ---------------------------------------------------------------------- |
-| `on_auth_user_created` / `…email_changed`      | Create or sync `profiles`                                              |
-| `memberships_guard_update`                     | Immutable keys, no self role change, keeps the last owner              |
-| `schedules_guard_write`                        | Drafts only on insert, valid status transitions, sets publish metadata |
-| `schedules_notify_published`                   | Creates notifications on publish                                       |
-| `shifts_notify_change`                         | `shift_updated` / `shift_cancelled` for changes to published shifts    |
-| `invitations_notify`                           | `invitation` notification for an existing account with that email      |
-| `notifications_guard_recipient`                | Recipient must be a member, except for invitation notices              |
-| `shifts_validate`                              | Week range in local time, active member, archived lock                 |
-| `shift_breaks_validate`, `shifts_check_breaks` | Breaks stay inside shifts; archived lock                               |
-| `pdf_imports_set_uploader`                     | `uploaded_by` from the session                                         |
-| `pdf_imports_set_retention`                    | `retain_until` from the business retention setting                     |
-| `pdf_import_rows_validate`                     | Recomputes blocking errors, records reviewer, freezes imported rows    |
-| `shifts_notify_change`                         | Notifies employees about changes to published shifts                   |
-| `*_audit`                                      | Audit log                                                              |
-| `*_set_updated_at`                             | `updated_at`                                                           |
+| Trigger                                        | Effect                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| `on_auth_user_created` / `…email_changed`      | Create or sync `profiles`                                               |
+| `memberships_guard_update`                     | Immutable keys, no self role change, keeps the last owner               |
+| `schedules_guard_write`                        | Drafts only on insert, valid status transitions, sets publish metadata  |
+| `schedules_notify_published`                   | Creates notifications on publish                                        |
+| `shifts_notify_change`                         | `shift_updated` / `shift_cancelled` for changes to published shifts     |
+| `invitations_notify`                           | `invitation` notification for an existing account with that email       |
+| `notifications_guard_recipient`                | Recipient must be a member, except for invitation notices               |
+| `shifts_validate`                              | Week range in local time, active member, archived lock                  |
+| `shift_breaks_validate`, `shifts_check_breaks` | Breaks stay inside shifts; archived lock                                |
+| `pdf_imports_set_uploader`                     | `uploaded_by` from the session                                          |
+| `pdf_imports_set_retention`                    | `retain_until` from the business retention setting                      |
+| `pdf_import_rows_validate`                     | Recomputes blocking errors, records reviewer, freezes imported rows     |
+| `pdf_import_rows_validate_break`               | Break inside the shift (`breakOutsideShift`), keeps `break_end` in sync |
+| `pdf_import_rows_learn_alias`                  | Learns a manager-corrected name as a roster alias on import             |
+| `shifts_notify_change`                         | Notifies employees about changes to published shifts                    |
+| `*_audit`                                      | Audit log                                                               |
+| `*_set_updated_at`                             | `updated_at`                                                            |
 
 ## Storage
 
@@ -342,19 +358,21 @@ with short-lived signed URLs.
 
 ## Migrations
 
-| File                                        | Contents                                                            |
-| ------------------------------------------- | ------------------------------------------------------------------- |
-| `20261130120000_foundation.sql`             | Extensions, enums, `private` schema, generic helpers                |
-| `20261130120100_core_tables.sql`            | Profiles to invitations, constraints, indexes                       |
-| `20261130120200_scheduling_tables.sql`      | Schedules to audit_logs, constraints, indexes                       |
-| `20261130120300_functions_and_triggers.sql` | Authorization helpers, triggers, RPCs                               |
-| `20261130120400_rls_policies.sql`           | Grants and RLS policies                                             |
-| `20261130120500_storage.sql`                | Private bucket and storage policies                                 |
-| `20261201090000_onboarding.sql`             | Business industry/address, `create_business` v2, `get_invitation`   |
-| `20261202090000_scheduling.sql`             | Open shifts, `save_shift`, `publish_schedule`, change notifications |
-| `20261203090000_pdf_import.sql`             | Import rows, retention, duplicate index, `confirm_pdf_import`       |
-| `20261204090000_notification_types.sql`     | `shift_cancelled`, `shift_reminder` notification types              |
-| `20261204090100_push_notifications.sql`     | Push devices, preferences, deliveries, reminders, invitation notice |
+| File                                         | Contents                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------- |
+| `20261130120000_foundation.sql`              | Extensions, enums, `private` schema, generic helpers                |
+| `20261130120100_core_tables.sql`             | Profiles to invitations, constraints, indexes                       |
+| `20261130120200_scheduling_tables.sql`       | Schedules to audit_logs, constraints, indexes                       |
+| `20261130120300_functions_and_triggers.sql`  | Authorization helpers, triggers, RPCs                               |
+| `20261130120400_rls_policies.sql`            | Grants and RLS policies                                             |
+| `20261130120500_storage.sql`                 | Private bucket and storage policies                                 |
+| `20261201090000_onboarding.sql`              | Business industry/address, `create_business` v2, `get_invitation`   |
+| `20261202090000_scheduling.sql`              | Open shifts, `save_shift`, `publish_schedule`, change notifications |
+| `20261203090000_pdf_import.sql`              | Import rows, retention, duplicate index, `confirm_pdf_import`       |
+| `20261204090000_notification_types.sql`      | `shift_cancelled`, `shift_reminder` notification types              |
+| `20261204090100_push_notifications.sql`      | Push devices, preferences, deliveries, reminders, invitation notice |
+| `20261205090000_account_deletion_export.sql` | Account deletion and data export                                    |
+| `20261206090000_pdf_timeline_import.sql`     | Row metadata, editable break start, `roster_name_aliases`           |
 
 Never edit a migration that has been applied to a shared or hosted database; add a new one.
 (The files above have not been deployed anywhere yet.)
@@ -388,3 +406,34 @@ employees at different locations, and an outsider). Every test runs in a rolled-
 | `090_notifications_and_audit` | Publish notifications (de/en), audit log contents and protection            |
 | `100_onboarding`              | Business profile via RPC, invitation preview, no self-invites               |
 | `130_push_notifications`      | Token privacy, devices/accounts, preferences, dedupe, receipts, reminders   |
+
+## Multi-tenancy, retention and usage (migration 20261207090000)
+
+All businesses share one Supabase project. Isolation is enforced in Postgres:
+
+- Every business-owned row has `business_id`; child tables use composite foreign keys
+  `(business_id, id)` so rows of two businesses can never be linked. RLS is on for every table.
+- **One active membership per user**: partial unique index `memberships_one_active_per_user`.
+  `create_business` and `accept_invitation` reject with `23505 … already belongs to …`
+  (shown as `errors.alreadyInBusiness`). Inactive memberships stay for history.
+- Storage object names always start with `<business_id>/`; policies check that prefix.
+
+**Retention** (per business, on `businesses`): `pdf_retention_days` (Edge Function
+`pdf-retention`), `notification_retention_days` (default 180, 30–3650) and
+`audit_log_retention_days` (default 730, min 365). `private.purge_expired_data()` deletes in
+batches and runs daily at 03:17 UTC via pg_cron job `meroday-purge-expired-data`.
+
+**Usage monitoring**
+
+- Owners: `select * from get_business_usage('<business_id>')` (rows + storage bytes).
+- Operators (SQL editor / service_role): `select * from private.all_business_usage();` and
+  `select * from private.project_usage();` (database bytes, storage bytes vs. plan limits).
+- Bandwidth (egress) and Edge Function invocations are not visible in Postgres: check
+  Dashboard → Organization → Usage.
+
+**When to upgrade**
+
+- Pro: before the first paying business (Free pauses inactive projects and has no backups),
+  or when the DB nears 500 MB, storage 1 GB or egress 5 GB/month.
+- Larger compute: sustained CPU/RAM > ~70 %, connection exhaustion, or slow queries in
+  `pg_stat_statements`. Partition `audit_logs`/`notifications`/`shifts` only past tens of millions of rows.

@@ -7,6 +7,8 @@ export interface TeamMember {
   role: MembershipRole;
   fullName: string;
   email: string | null;
+  avatarPath: string | null;
+  locationId: string | null;
   locationName: string | null;
 }
 
@@ -17,7 +19,9 @@ export async function fetchTeam(
 ): Promise<TeamMember[]> {
   const { data, error } = await client
     .from('memberships')
-    .select('id, user_id, role, profile:profiles!inner(full_name, email), location:locations(name)')
+    .select(
+      'id, user_id, role, location_id, profile:profiles!inner(full_name, email, avatar_path), location:locations(name)',
+    )
     .eq('business_id', businessId)
     .eq('status', 'active');
   if (error) throw error;
@@ -29,6 +33,8 @@ export async function fetchTeam(
       role: m.role,
       fullName: m.profile.full_name || m.profile.email || '—',
       email: m.profile.email,
+      avatarPath: m.profile.avatar_path,
+      locationId: m.location_id,
       locationName: m.location?.name ?? null,
     }))
     .sort((a, b) => order[a.role] - order[b.role] || a.fullName.localeCompare(b.fullName));

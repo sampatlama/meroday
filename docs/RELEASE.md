@@ -72,21 +72,21 @@ configures the local stack. Do not run `supabase config push` against production
 overwrite hosted values (for example the Site URL) with the local ones. Check per project
 (production and staging):
 
-| Setting (dashboard location)                          | Production value                                                                                       |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| URL Configuration: Site URL                           | Your live web URL                                                                                      |
-| URL Configuration: Redirect URLs                      | `<live web URL>/auth-callback`, `meroday://**`; no `localhost` or `exp://` entries                     |
-| Sign In / Providers > Email: Confirm email            | **On** (already on)                                                                                    |
-| Email: Secure email change and Secure password change | **On**                                                                                                 |
-| Sign In / Providers: Allow new users to sign up       | On; anonymous sign-ins **off**; manual linking off                                                     |
-| Password: minimum length                              | **10** or more (the app form enforces 8 minimum; keep the server value at or above it)                 |
-| Password: required characters                         | Letters and digits at least                                                                            |
-| Password: leaked password protection (HaveIBeenPwned) | **On** (Pro plan feature)                                                                              |
-| Rate Limits                                           | Review sign-in, sign-up and email limits (see Email above)                                             |
-| Attack Protection: CAPTCHA                            | Recommended before public launch; needs a CAPTCHA widget in the sign-up screen (not built yet)         |
-| Sessions: JWT expiry, refresh token rotation          | 3600 s, rotation **On** (defaults; verify)                                                             |
-| Email templates                                       | Reviewed, branded, correct language (English and German content is not auto-switched; keep it neutral) |
-| MFA                                                   | Optional; off until the app has an MFA screen                                                          |
+| Setting (dashboard location)                          | Production value                                                                                         |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| URL Configuration: Site URL                           | Your live web URL                                                                                        |
+| URL Configuration: Redirect URLs                      | `<live web URL>/auth-callback`, `<live web URL>/reset-password`, `meroday://**`; no `localhost`/`exp://` |
+| Sign In / Providers > Email: Confirm email            | **On** (already on)                                                                                      |
+| Email: Secure email change and Secure password change | **On**                                                                                                   |
+| Sign In / Providers: Allow new users to sign up       | On; anonymous sign-ins **off**; manual linking off                                                       |
+| Password: minimum length                              | **10** or more (the app form enforces 8 minimum; keep the server value at or above it)                   |
+| Password: required characters                         | Letters and digits at least                                                                              |
+| Password: leaked password protection (HaveIBeenPwned) | **On** (Pro plan feature)                                                                                |
+| Rate Limits                                           | Review sign-in, sign-up and email limits (see Email above)                                               |
+| Attack Protection: CAPTCHA                            | Recommended before public launch; needs a CAPTCHA widget in the sign-up screen (not built yet)           |
+| Sessions: JWT expiry, refresh token rotation          | 3600 s, rotation **On** (defaults; verify)                                                               |
+| Email templates                                       | Reviewed, branded, correct language (English and German content is not auto-switched; keep it neutral)   |
+| MFA                                                   | Optional; off until the app has an MFA screen                                                            |
 
 Changing the minimum length or character rules can make existing passwords stricter only for new
 passwords. If the server rejects a password the form accepted, the app shows `errors.weakPassword`.
@@ -200,6 +200,25 @@ The Account & privacy screen shows links to the privacy policy, terms and imprin
 `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL` and `EXPO_PUBLIC_IMPRINT_URL` are set (as
 plaintext EAS variables per environment). The same URLs are required in the App Store and Google
 Play listings. Drafts of the documents are in `docs/legal/`.
+
+## Support email
+
+`EXPO_PUBLIC_SUPPORT_EMAIL` is the support contact shown as a `mailto:` link on Account &
+privacy, in the account-deletion panel and on the public `/delete-account` page (Google Play's
+account-deletion URL). It is validated at startup; when it is missing or invalid the app shows a
+neutral fallback (contact your business, delete in the app) instead of a broken link. Never
+hardcode an address in the code. Set it wherever the app is built:
+
+- **Local:** `.env.local` (git-ignored).
+- **EAS (iOS/Android):** plaintext variable per environment, e.g.
+  `npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPPORT_EMAIL --value <address> --environment production --visibility plaintext`.
+- **Cloudflare (web):** the site is built by Cloudflare from GitHub, so `.env.local` is not
+  available there. Add `EXPO_PUBLIC_SUPPORT_EMAIL` (and the Supabase/legal `EXPO_PUBLIC_*`
+  values) under the Worker's _Settings → Build → Variables and secrets_. `EXPO_PUBLIC_*` values
+  are inlined at build time, so redeploy after changing them.
+
+Verify a web build includes it: open `/delete-account` signed out and check the mail link, or
+search the deployed `/_expo/static/js/web/*.js` bundle for the address.
 
 ## Error monitoring (Sentry)
 

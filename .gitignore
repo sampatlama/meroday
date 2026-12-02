@@ -44,3 +44,7 @@ coverage/
 # generated native folders
 /ios
 /android
+
+# Real roster PDFs contain real employee names: local test fixtures only, never commit.
+tests/fixtures/pdf/private/*
+!tests/fixtures/pdf/private/README.md

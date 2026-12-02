@@ -14,12 +14,33 @@ export interface TextItem {
   confidence?: number;
 }
 
+/** A filled, axis-aligned rectangle drawn on the page (PDF points, origin bottom-left). */
+export interface FilledRect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** Fill colour as #rrggbb, exactly as drawn. Kept as metadata, never interpreted. */
+  color: string;
+}
+
+/**
+ * What a page holds: a usable text layer, a scan (images, no usable text) or nothing.
+ * Decided per page, so a blank page never forces OCR for the whole document.
+ */
+export type PageKind = 'text' | 'scanned' | 'blank';
+
 export interface PageText {
   pageNumber: number;
   width: number;
   height: number;
   items: TextItem[];
   source: 'text' | 'ocr';
+  /** Filled rectangles (shift bars in timeline rosters). Empty for OCR pages. */
+  shapes?: FilledRect[];
+  /** Number of images painted on the page (a scan is typically one large image). */
+  imageCount?: number;
+  kind?: PageKind;
 }
 
 /** A horizontal run of text items that belong together (a table cell or phrase). */
@@ -49,6 +70,8 @@ export interface RowIssue {
 export interface Member {
   membershipId: string;
   name: string;
+  /** Names this person goes by in printed rosters ("Sam"), confirmed by a manager. */
+  aliases?: readonly string[];
 }
 
 export interface MatchCandidate {
@@ -57,6 +80,16 @@ export interface MatchCandidate {
   score: number;
 }
 
+/**
+ * Extra facts about how a row was read (bar colour, bar position, printed hours, …).
+ * Stored as-is for the reviewer; the same shape is used by PDF, Excel and CSV imports.
+ */
+export type RowMetadata = Record<string, unknown>;
+
+/**
+ * The single normalised shift structure every importer (PDF, Excel, CSV) produces and the
+ * review table stores.
+ */
 export interface ExtractedRow {
   rowIndex: number;
   page: number;
@@ -74,12 +107,15 @@ export interface ExtractedRow {
   breakEnd: string | null;
   confidence: number;
   issues: RowIssue[];
+  metadata: RowMetadata;
 }
 
 export interface ParseResult {
-  layout: 'grid' | 'list' | 'unknown';
+  layout: 'grid' | 'list' | 'timeline' | 'unknown';
   weekStart: string | null;
   rows: ExtractedRow[];
   /** Document-level notes, e.g. no shifts found. */
   issues: RowIssue[];
+  /** Document-level facts (opening hours, staff legend, skipped pages, notes). */
+  document?: Record<string, unknown>;
 }
