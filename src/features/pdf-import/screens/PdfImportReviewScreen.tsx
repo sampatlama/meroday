@@ -175,11 +175,15 @@ export function PdfImportReviewScreen() {
         )}
       </Card>
 
-      {imp.status === 'failed' ? (
+      {imp.status === 'failed' || imp.status === 'uploaded' ? (
         <>
           <Notice
-            tone="danger"
-            message={t(errorKey({ code: imp.errorCode ?? 'processing_error' }))}
+            tone={imp.status === 'failed' ? 'danger' : 'info'}
+            message={
+              imp.status === 'failed'
+                ? t(errorKey({ code: imp.errorCode ?? 'processing_error' }))
+                : t('pdfImport.notProcessed')
+            }
             testID="import-failed"
           />
           {retry.isError ? <Notice tone="danger" message={t(errorKey(retry.error))} /> : null}

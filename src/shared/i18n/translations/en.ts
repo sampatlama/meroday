@@ -172,6 +172,8 @@ export const en = {
     openSchedule: 'Open schedule',
     retry: 'Process again',
     delete: 'Delete import',
+    deleteConfirm: 'Delete?',
+    notProcessed: 'This PDF is uploaded but has not been read yet. Process it again or delete it.',
     editRowTitle: 'Edit row',
     suggestions: 'Suggestions',
     allEmployees: 'All employees',

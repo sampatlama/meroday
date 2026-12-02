@@ -173,6 +173,9 @@ export const de: Translations = {
     openSchedule: 'Dienstplan öffnen',
     retry: 'Erneut verarbeiten',
     delete: 'Import löschen',
+    deleteConfirm: 'Löschen?',
+    notProcessed:
+      'Diese PDF ist hochgeladen, wurde aber noch nicht gelesen. Erneut verarbeiten oder löschen.',
     editRowTitle: 'Zeile bearbeiten',
     suggestions: 'Vorschläge',
     allEmployees: 'Alle Mitarbeiter:innen',
