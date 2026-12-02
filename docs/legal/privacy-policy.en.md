@@ -94,8 +94,8 @@ You can **export your data** and **delete your account** yourself in the app und
 Profile > Account & privacy. Deleting your account removes your profile, memberships, employee
 details, notifications and devices. Your shifts stay in the business's schedule as open shifts
 without your name, and entries in the audit log and invitations that name you are anonymised. The
-only owner of a business cannot delete the account in the app; contact us to transfer ownership or
-close the business.
+only owner of a business must first make another member an owner (Team tab); to close the whole
+business, contact us.
 
 You may complain to the Austrian supervisory authority: **Datenschutzbehörde**,
 Barichgasse 40–42, 1030 Vienna, www.dsb.gv.at, or to the authority of your habitual residence.

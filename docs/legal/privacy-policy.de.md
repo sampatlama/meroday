@@ -99,9 +99,9 @@ Sie können Ihre Daten in der App unter Profil > Konto & Datenschutz selbst **ex
 Ihr Konto selbst **löschen**. Beim Löschen werden Ihr Profil, Ihre Mitgliedschaften,
 Mitarbeiterdaten, Benachrichtigungen und Geräte entfernt. Ihre Schichten bleiben ohne Ihren Namen
 als offene Schichten im Dienstplan des Unternehmens; Einträge im Änderungsprotokoll und in
-Einladungen, die Sie nennen, werden anonymisiert. Der einzige Inhaber eines Unternehmens kann
-das Konto nicht in der App löschen; kontaktieren Sie uns, um die Inhaberschaft zu übertragen oder
-das Unternehmen zu schließen.
+Einladungen, die Sie nennen, werden anonymisiert. Der einzige Inhaber eines Unternehmens muss
+zuerst ein anderes Mitglied zum Inhaber machen (Tab „Team“); um das ganze Unternehmen zu
+schließen, kontaktieren Sie uns.
 
 Beschwerden können Sie bei der österreichischen Aufsichtsbehörde einbringen:
 **Datenschutzbehörde**, Barichgasse 40–42, 1030 Wien, www.dsb.gv.at, oder bei der Behörde Ihres

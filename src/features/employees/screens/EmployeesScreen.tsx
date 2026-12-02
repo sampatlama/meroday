@@ -30,7 +30,7 @@ import { errorKey } from '@/shared/lib/errors';
 import { queryKeys } from '@/shared/lib/queryClient';
 import { requireSupabase } from '@/shared/lib/supabase';
 
-import { fetchTeam } from '../api/teamApi';
+import { fetchTeam, makeOwner, type TeamMember } from '../api/teamApi';
 import { MemberAssignmentSheet } from '../components/MemberAssignmentSheet';
 
 /** Manager/owner "Team" tab: real members, pending invitations and the invite action. */
@@ -41,6 +41,8 @@ export function EmployeesScreen() {
   const businessId = membership?.businessId ?? '';
   const [query, setQuery] = useState('');
   const [assigning, setAssigning] = useState<RosterMember | null>(null);
+  const [promoting, setPromoting] = useState<TeamMember | null>(null);
+  const isOwner = membership?.role === 'owner';
 
   const team = useQuery({
     queryKey: queryKeys.team(businessId),
@@ -70,6 +72,14 @@ export function EmployeesScreen() {
   const revoke = useMutation({
     mutationFn: (id: string) => revokeInvitation(requireSupabase(), id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations(businessId) }),
+  });
+
+  const promote = useMutation({
+    mutationFn: (membershipId: string) => makeOwner(requireSupabase(), membershipId),
+    onSuccess: () => {
+      setPromoting(null);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.team(businessId) });
+    },
   });
 
   const results = useMemo(() => {
@@ -125,6 +135,26 @@ export function EmployeesScreen() {
             autoCapitalize="none"
           />
           <Section title={`${t('team.members')} (${team.data.length})`}>
+            {promoting ? (
+              <Card testID="team-make-owner-confirm">
+                <AppText>{t('team.makeOwnerConfirm', { name: promoting.fullName })}</AppText>
+                {promote.isError ? (
+                  <Notice tone="danger" message={t(errorKey(promote.error))} />
+                ) : null}
+                <Button
+                  testID="team-make-owner-confirm-button"
+                  label={t('team.makeOwnerAction')}
+                  loading={promote.isPending}
+                  onPress={() => promote.mutate(promoting.membershipId)}
+                />
+                <Button
+                  label={t('account.cancel')}
+                  variant="ghost"
+                  disabled={promote.isPending}
+                  onPress={() => setPromoting(null)}
+                />
+              </Card>
+            ) : null}
             {results.length === 0 ? (
               <Card>
                 <EmptyState
@@ -158,9 +188,23 @@ export function EmployeesScreen() {
                     }
                     leading={<Avatar name={member.fullName} />}
                     trailing={
-                      member.role !== 'employee' ? (
-                        <Badge label={t(`roles.${member.role}`)} tone="accent" />
-                      ) : undefined
+                      <>
+                        {member.role !== 'employee' ? (
+                          <Badge label={t(`roles.${member.role}`)} tone="accent" />
+                        ) : null}
+                        {isOwner && member.role !== 'owner' ? (
+                          <Button
+                            testID={`team-make-owner-${member.membershipId}`}
+                            label={t('team.makeOwner')}
+                            variant="ghost"
+                            size="sm"
+                            onPress={() => {
+                              promote.reset();
+                              setPromoting(member);
+                            }}
+                          />
+                        ) : null}
+                      </>
                     }
                     divider={index < results.length - 1}
                   />

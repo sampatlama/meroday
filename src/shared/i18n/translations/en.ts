@@ -442,7 +442,7 @@ export const en = {
     deleteBody:
       'Deletes your account and your personal data permanently. Your shifts stay in the schedule as open shifts so your team is not left with gaps. This cannot be undone.',
     deleteOwnerNote:
-      'If you are the only owner of a business, the account cannot be deleted yet. Contact us to transfer ownership or close the business.',
+      'If you are the only owner of a business, first make another member an owner in the Team tab. To close the whole business, contact us.',
     passwordLabel: 'Password',
     passwordHelp: 'Enter your password to confirm it is you.',
     deleteAction: 'Delete my account',
@@ -528,7 +528,7 @@ export const en = {
     invitationInvalid: 'This invitation is invalid, has expired or was already used.',
     alreadyMember: 'You are already a member of this business.',
     soleOwner:
-      'You are the only owner of a business. Contact us to transfer ownership or close the business.',
+      'You are the only owner of a business. Make another member an owner in the Team tab first, or contact us to close the business.',
     network: 'No connection. Check your internet and try again.',
     unknown: 'Something went wrong. Please try again.',
     importDuplicate: 'This PDF has already been imported for this location.',
@@ -646,6 +646,10 @@ export const en = {
     noResultsTitle: 'No matches',
     noResultsMessage: 'Nobody matches “{{query}}”.',
     onlyYouTitle: 'Just you so far',
+    makeOwner: 'Make owner',
+    makeOwnerConfirm:
+      'Make {{name}} an owner? Owners can manage the whole business, all locations, roles and settings. You stay an owner.',
+    makeOwnerAction: 'Make owner',
     onlyYouMessage: 'Invite managers and employees to start planning together.',
   },
   locations: {

@@ -138,8 +138,6 @@ status='published'` is blocked. Double publish is rejected, so no duplicate noti
     anonymise on account deletion.
 18. No in-app links to privacy policy, terms or Impressum; no public URLs for the store listings.
 19. Notification inbox rows have no retention period.
-20. **No in-app ownership transfer and no in-app business closure.** The database allows owners to
-    promote members, but no screen does. A sole owner therefore cannot delete their account in
-    the app (they must contact support), which may not satisfy Apple 5.1.1(v) for business
-    owners. Build an "make owner" action and a "close business" flow (the latter must also remove
-    stored PDFs through the Storage API).
+20. **PARTLY FIXED 2026-12-02 (Team tab: owners can make a member a co-owner; closing a business is still a manual request) — No in-app ownership transfer and no in-app business closure.** A sole owner can now
+    promote another member and then delete their own account. Still open: a "close business"
+    flow (must also remove stored PDFs through the Storage API) and demoting/removing owners.

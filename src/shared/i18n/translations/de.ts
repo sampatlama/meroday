@@ -447,7 +447,7 @@ export const de: Translations = {
     deleteBody:
       'Löscht dein Konto und deine personenbezogenen Daten dauerhaft. Deine Schichten bleiben als offene Schichten im Dienstplan, damit dein Team keine Lücken hat. Das kann nicht rückgängig gemacht werden.',
     deleteOwnerNote:
-      'Bist du die einzige Inhaber:in eines Betriebs, kann das Konto noch nicht gelöscht werden. Kontaktiere uns, um die Inhaberschaft zu übertragen oder den Betrieb zu schließen.',
+      'Bist du die einzige Inhaber:in eines Betriebs, mache zuerst ein anderes Mitglied im Tab „Team“ zum Inhaber. Um den ganzen Betrieb zu schließen, kontaktiere uns.',
     passwordLabel: 'Passwort',
     passwordHelp: 'Gib dein Passwort ein, um zu bestätigen, dass du es bist.',
     deleteAction: 'Mein Konto löschen',
@@ -591,7 +591,7 @@ export const de: Translations = {
     invitationInvalid: 'Diese Einladung ist ungültig, abgelaufen oder wurde bereits verwendet.',
     alreadyMember: 'Du bist bereits Mitglied dieses Betriebs.',
     soleOwner:
-      'Du bist die einzige Inhaber:in eines Betriebs. Kontaktiere uns, um die Inhaberschaft zu übertragen oder den Betrieb zu schließen.',
+      'Du bist die einzige Inhaber:in eines Betriebs. Mache zuerst ein anderes Mitglied im Tab „Team“ zum Inhaber oder kontaktiere uns, um den Betrieb zu schließen.',
     network: 'Keine Verbindung. Prüfe dein Internet und versuche es erneut.',
     unknown: 'Etwas ist schiefgelaufen. Bitte versuche es erneut.',
     importDuplicate: 'Dieses PDF wurde für diesen Standort bereits importiert.',
@@ -715,6 +715,10 @@ export const de: Translations = {
     noResultsTitle: 'Keine Treffer',
     noResultsMessage: 'Niemand passt zu „{{query}}“.',
     onlyYouTitle: 'Bisher nur du',
+    makeOwner: 'Zum Inhaber machen',
+    makeOwnerConfirm:
+      '{{name}} zum Inhaber machen? Inhaber können das gesamte Unternehmen, alle Standorte, Rollen und Einstellungen verwalten. Du bleibst Inhaber.',
+    makeOwnerAction: 'Zum Inhaber machen',
     onlyYouMessage: 'Lade Manager:innen und Mitarbeiter:innen ein, um gemeinsam zu planen.',
   },
   locations: {
