@@ -14,6 +14,8 @@ export interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   accessibilityLabel: string;
+  /** `sm`: a low-key switch in a header row; the touch area stays full size. */
+  size?: 'md' | 'sm';
   testID?: string;
 }
 
@@ -23,8 +25,10 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   accessibilityLabel,
+  size = 'md',
   testID,
 }: SegmentedControlProps<T>) {
+  const small = size === 'sm';
   return (
     <View
       testID={testID}
@@ -42,10 +46,11 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ checked: selected }}
-            style={[styles.segment, selected && styles.selected]}
+            hitSlop={small ? { top: spacing.sm, bottom: spacing.sm } : undefined}
+            style={[styles.segment, small && styles.small, selected && styles.selected]}
           >
             <AppText
-              variant="label"
+              variant={small ? 'caption' : 'label'}
               tone={selected ? 'primary' : 'secondary'}
               numberOfLines={1}
               align="center"
@@ -74,6 +79,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
     borderRadius: radius.sm,
+  },
+  small: {
+    minHeight: spacing.xl + spacing.xs,
+    paddingHorizontal: spacing.xs,
   },
   selected: {
     backgroundColor: colors.surface,

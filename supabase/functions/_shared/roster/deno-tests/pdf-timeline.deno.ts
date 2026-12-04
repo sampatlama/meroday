@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from './deno-expect.ts';
 import { extractPdfText } from '../../pdf/extract.ts';
 import { runPdfPipeline } from '../../pdf/pipeline.ts';
-import { buildScale, weekFromFilename } from '../timeline.ts';
+import { buildScale, parseTimeline, weekFromFilename } from '../timeline.ts';
 import type { ExtractedRow, Member } from '../types.ts';
 
 const FIXTURES = new URL('../../../../../tests/fixtures/pdf/', import.meta.url);
@@ -47,6 +47,46 @@ const shift = (r: ExtractedRow) => [
   r.breakStart,
 ];
 const codes = (r: ExtractedRow) => r.issues.map((i) => i.code);
+
+describe('a break printed as a bare time range', () => {
+  const text = (str: string, x: number, y: number) => ({ str, x, y, width: 10, height: 6 });
+  // Two day axes with one bar below the first: 12:00–20:30, break text before the shift time.
+  const axis = (y: number) =>
+    Array.from({ length: 36 }, (_, k) => text(k % 2 ? '30' : String(6 + k / 2), 100 + k * 20, y));
+  const read = (labels: string[]) =>
+    parseTimeline(
+      [
+        {
+          pageNumber: 1,
+          width: 900,
+          height: 600,
+          source: 'text',
+          kind: 'text',
+          items: [
+            text('Mo 2.11.', 20, 510),
+            ...axis(500),
+            text('Di 3.11.', 20, 410),
+            ...axis(400),
+            ...labels.map((l, i) => text(l, 380 + i * 60, 481)),
+          ],
+          shapes: [{ x0: 340, x1: 680, y0: 480, y1: 490, color: '#ffff00' }],
+        },
+      ],
+      { members: [], reference: '2026-11-01', filename: 'KW 45 FILIALE 26.pdf' },
+    ).rows[0]!;
+
+  it('never takes the break as the shift time', () => {
+    const row = read(['8', 'David', 'P:', '14:30-15', '12:00-20:30']);
+    expect([row.start, row.end]).toEqual(['12:00', '20:30']);
+    expect(row.brk).toEqual({ minutes: 30, start: '14:30', end: '15:00' });
+  });
+
+  it('reads the shift from the bar when only the break is printed', () => {
+    const row = read(['8', 'David', 'P:', '14:30-15']);
+    expect(row.start === '14:30').toBe(false);
+    expect(row.brk).toMatchObject({ start: '14:30' });
+  });
+});
 
 describe('timeline roster, week 1', () => {
   it('detects the layout, the week from the file name and skips the blank page', async () => {

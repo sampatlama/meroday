@@ -176,7 +176,8 @@ One `SECURITY DEFINER` function, one transaction, row-locked import:
 2. No approved rows with errors, at least one approved row. The first confirmation also allows
    no `pending` rows; a completed import may keep some undecided.
 3. For each approved row: find or create the **draft** schedule of that week. If the week is
-   already published, the whole confirmation fails – imports never change published schedules.
+   already published, the whole confirmation fails unless `p_allow_published` is true; an
+   archived week always fails.
 4. Times are converted from the location's timezone (Europe/Vienna) to UTC; overnight rows end
    on the next day.
 5. **Duplicates**: an identical scheduled shift (same schedule, employee, start, end) is not
@@ -191,8 +192,9 @@ Any error rolls back everything: no partial imports.
 
 ## Changing a completed import
 
-- Skipped rows can be restored, edited, approved and confirmed again. Published weeks still
-  refuse new imported shifts.
+- Skipped rows can be restored, edited, approved and confirmed again. A published week refuses
+  them unless the manager confirms again with `p_allow_published`; employees are notified.
+- A completed import can be deleted (shifts stay), so the same file can be read afresh.
 - A shift created by a row can be edited in the schedule's shift editor from the review screen.
 - `unschedule_pdf_import_row` removes that shift (draft: deleted, published: cancelled) and
   returns the row as skipped. Rows without a shift of their own (it already existed or was

@@ -166,7 +166,8 @@ export const de: Translations = {
     confirm: 'Schichtentwürfe anlegen',
     confirmHintPending: '{{count}} Zeilen brauchen noch eine Entscheidung.',
     confirmHintErrors: '{{count}} übernommene Zeilen haben noch Fehler.',
-    confirmHintNone: 'Übernimm mindestens eine Zeile.',
+    confirmHintNone:
+      'Mindestens eine Zeile bestätigen. Zeilen mit Fehlern brauchen zuerst eine Person oder korrigierte Zeiten.',
     confirmedTitle: 'Schichtentwürfe angelegt',
     confirmedMessage:
       '{{created}} Schichtentwürfe angelegt, {{duplicates}} gab es bereits. Prüfe und veröffentliche den Dienstplan, wenn er fertig ist.',
@@ -192,6 +193,7 @@ export const de: Translations = {
     detailDay: 'Tag im PDF: {{label}}',
     detailHours: 'Gedruckte bezahlte Stunden: {{hours}}',
     detailBar: 'Balken gezeichnet von {{start}} bis {{end}}',
+    breakSource_printed: 'auf dem Balken angegeben',
     breakSource_barGapAndHours: 'aus Balkenlücke und Stunden',
     breakSource_hours: 'aus gedruckten Stunden',
     breakSource_barGap: 'nur aus Balkenlücke',
@@ -216,8 +218,10 @@ export const de: Translations = {
     deleteFileShort: 'PDF löschen?',
     deleteFileConfirm: 'PDF löschen? Schichten bleiben erhalten.',
     fileDeletedShort: 'PDF gelöscht',
+    confirmPublished: 'Zur veröffentlichten Woche hinzufügen und benachrichtigen',
+    deleteKeepShifts: 'Import löschen (Schichten bleiben)',
     openedExisting:
-      'Diese PDF wurde für diesen Standort bereits hochgeladen. Das ist der bestehende Import; nichts wurde doppelt angelegt.',
+      'Diese PDF wurde für diesen Standort bereits hochgeladen. Das ist der bestehende Import; nichts wurde doppelt angelegt. Um die Datei neu einzulesen, diesen Import löschen und erneut hochladen.',
   },
   importIssues: {
     unmatchedEmployee: 'Keine passende Person – wähle jemanden aus oder überspringe die Zeile.',
@@ -871,7 +875,7 @@ export const de: Translations = {
     importNoShifts: 'In diesem PDF wurden keine Schichten gefunden.',
     importFailed: 'Das PDF konnte nicht verarbeitet werden.',
     importPublished:
-      'Diese Woche ist bereits veröffentlicht. Importe legen nur Schichtentwürfe an.',
+      'Diese Woche ist bereits veröffentlicht. Erneut drücken, um die Schichten dort hinzuzufügen; betroffene Mitarbeitende werden benachrichtigt.',
     importNotReviewed:
       'Entscheide zuerst über jede Zeile und behebe Fehler in übernommenen Zeilen.',
     importAlreadyConfirmed: 'Dieser Import wurde bereits bestätigt.',

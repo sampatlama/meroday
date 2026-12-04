@@ -89,9 +89,9 @@ export function PdfImportScreen() {
   // Two taps to delete: the first arms the row, the second deletes.
   const [armedId, setArmedId] = useState<string | null>(null);
   const remove = useMutation({
-    // A completed import keeps its record and shifts; only its PDF can go.
+    // A completed import loses its PDF first; without one, its record can go. Shifts stay.
     mutationFn: (item: PdfImport) =>
-      item.status === 'completed'
+      item.status === 'completed' && !item.fileDeleted
         ? deleteOriginalPdf(requireSupabase(), item)
         : deleteImport(requireSupabase(), item),
     onMutate: () => setProblems([]),
@@ -283,15 +283,12 @@ export function PdfImportScreen() {
                         tone={STATUS_TONE[item.status]}
                       />
                     </View>
-                    {item.status === 'uploaded' ||
-                    item.status === 'failed' ||
-                    item.status === 'needs_review' ||
-                    (item.status === 'completed' && !item.fileDeleted) ? (
+                    {item.status !== 'processing' ? (
                       armedId === item.id ? (
                         <Button
                           testID={`import-delete-confirm-${item.id}`}
                           label={
-                            item.status === 'completed'
+                            item.status === 'completed' && !item.fileDeleted
                               ? t('pdfImport.deleteFileShort')
                               : t('pdfImport.deleteConfirm')
                           }
@@ -306,7 +303,7 @@ export function PdfImportScreen() {
                           icon="trash-outline"
                           size="sm"
                           accessibilityLabel={
-                            item.status === 'completed'
+                            item.status === 'completed' && !item.fileDeleted
                               ? t('pdfImport.deleteFile')
                               : t('pdfImport.delete')
                           }

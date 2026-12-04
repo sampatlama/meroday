@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { AppText, Screen } from '@/shared/components';
-import { colors, radius, spacing } from '@/shared/theme';
+import { radius, spacing } from '@/shared/theme';
 
 export interface AuthLayoutProps {
   title: string;
@@ -31,11 +31,7 @@ export function AuthLayout({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          <View style={styles.mark}>
-            <AppText variant="heading" tone="inverse">
-              M
-            </AppText>
-          </View>
+          <Image source={require('../../../../assets/brand-mark.png')} style={styles.mark} />
           <AppText variant="subheading" tone="accent">
             Meroday
           </AppText>
@@ -63,19 +59,16 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginTop: spacing.lg,
   },
-  accessory: { width: 128 },
+  accessory: { width: 88 },
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
   mark: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: radius.md,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   header: {
     gap: spacing.sm,

@@ -46,6 +46,7 @@ export function SignInScreen() {
         // Before sign-in there is no profile yet, so the choice only changes this device's UI;
         // after sign-in the language saved on the profile applies.
         <SegmentedControl<SupportedLocale>
+          size="sm"
           testID="sign-in-language"
           accessibilityLabel={t('profile.language')}
           value={locale}

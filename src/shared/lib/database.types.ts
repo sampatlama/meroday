@@ -1265,7 +1265,10 @@ export type Database = {
         }[];
       };
       complete_push_batch: { Args: { p_results: Json }; Returns: undefined };
-      confirm_pdf_import: { Args: { p_import_id: string }; Returns: Json };
+      confirm_pdf_import: {
+        Args: { p_allow_published?: boolean; p_import_id: string };
+        Returns: Json;
+      };
       create_business: {
         Args: {
           p_city: string;

@@ -108,7 +108,8 @@ export function PdfImportReviewScreen() {
     },
   });
   const confirm = useMutation({
-    mutationFn: () => confirmImport(requireSupabase(), id),
+    mutationFn: (allowPublished: boolean) =>
+      confirmImport(requireSupabase(), id, { allowPublished }),
     onSuccess: async (r) => {
       setResult(r);
       await refreshAll();
@@ -130,7 +131,10 @@ export function PdfImportReviewScreen() {
   });
   const remove = useMutation({
     mutationFn: () => deleteImport(requireSupabase(), item.data!),
-    onSuccess: () => router.back(),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['pdfImports'] });
+      router.back();
+    },
   });
   const openOriginal = useMutation({
     mutationFn: async () =>
@@ -167,6 +171,8 @@ export function PdfImportReviewScreen() {
     (r) => r.rowIndex === overlapRowIndex(confirm.error as { message?: string } | null),
   );
   const approvable = bulkApprovable(list);
+  // Refused because a week is published: the next press adds there on purpose.
+  const publishedBlocked = confirm.isError && errorKey(confirm.error) === 'errors.importPublished';
 
   return (
     <Screen edges={['bottom']} testID="screen-pdf-review">
@@ -341,7 +347,7 @@ export function PdfImportReviewScreen() {
         ))}
       </Section>
 
-      {imp.status === 'needs_review' || (completed && summary.approved > 0) ? (
+      {imp.status === 'needs_review' || (completed && summary.approved + summary.pending > 0) ? (
         <Card testID="confirm-card">
           {confirm.isError ? (
             <Notice
@@ -375,30 +381,45 @@ export function PdfImportReviewScreen() {
           ) : null}
           <Button
             testID="confirm-import"
-            label={completed ? t('pdfImport.confirmMore') : t('pdfImport.confirm')}
+            label={
+              publishedBlocked
+                ? t('pdfImport.confirmPublished')
+                : completed
+                  ? t('pdfImport.confirmMore')
+                  : t('pdfImport.confirm')
+            }
             icon="calendar-outline"
             fullWidth
             style={styles.confirm}
             disabled={!summary.canConfirm}
             loading={confirm.isPending}
-            onPress={() => confirm.mutate()}
+            onPress={() => confirm.mutate(publishedBlocked)}
           />
+        </Card>
+      ) : null}
+
+      {reviewable ? (
+        <>
           {remove.isError ? (
             <Notice tone="danger" message={t(errorKey(remove.error))} testID="delete-error" />
           ) : null}
-          {completed ? null : (
-            <Button
-              testID="delete-import"
-              label={armedDelete ? t('pdfImport.deleteConfirm') : t('pdfImport.delete')}
-              icon="trash-outline"
-              variant={armedDelete ? 'danger' : 'ghost'}
-              fullWidth
-              disabled={confirm.isPending}
-              loading={remove.isPending}
-              onPress={() => (armedDelete ? remove.mutate() : setArmedDelete(true))}
-            />
-          )}
-        </Card>
+          <Button
+            testID="delete-import"
+            label={
+              armedDelete
+                ? t('pdfImport.deleteConfirm')
+                : completed
+                  ? t('pdfImport.deleteKeepShifts')
+                  : t('pdfImport.delete')
+            }
+            icon="trash-outline"
+            variant={armedDelete ? 'danger' : 'ghost'}
+            fullWidth
+            disabled={confirm.isPending}
+            loading={remove.isPending}
+            onPress={() => (armedDelete ? remove.mutate() : setArmedDelete(true))}
+          />
+        </>
       ) : null}
 
       <RowEditorSheet

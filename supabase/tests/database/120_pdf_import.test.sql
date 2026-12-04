@@ -49,7 +49,7 @@ with x as (
 select tests.put('row_ov', tests.add_row('pdf_a1_overlap', 0, 'm_employee_a1', '2026-12-01', '12:00', '18:00'));
 update public.pdf_import_rows set review_status = 'approved' where import_id = tests.id('pdf_a1_overlap');
 
-select plan(43);
+select plan(46);
 
 -- ---------------------------------------------------------------------------
 -- Retention and duplicates
@@ -205,10 +205,6 @@ select throws_ok(
   format($$update public.pdf_import_rows set start_time = '09:00' where id = %L$$, tests.id('row0')),
   '23514', null, 'imported rows are frozen'
 );
-select is_empty(
-  format($$delete from public.pdf_imports where id = %L returning id$$, tests.id('pdf_a1')),
-  'completed imports (and their original PDF link) cannot be deleted'
-);
 
 -- ---------------------------------------------------------------------------
 -- Changing a completed import
@@ -290,6 +286,34 @@ select is(
   (select count(*)::int from public.pdf_import_rows
    where import_id in (tests.id('pdf_a1_pub'), tests.id('pdf_a1_overlap')) and review_status = 'imported'),
   0, 'a refused confirmation imports nothing (all or nothing)'
+);
+
+-- ---------------------------------------------------------------------------
+-- Published weeks, and deleting a completed import
+-- ---------------------------------------------------------------------------
+-- Only the row of the published week stays approved.
+update public.pdf_import_rows set review_status = 'rejected'
+ where import_id = tests.id('pdf_a1_pub') and id = tests.id('row_pub');
+select is(
+  public.confirm_pdf_import(tests.id('pdf_a1_pub'), true) ->> 'created', '1',
+  'a manager can explicitly add imported shifts to a published week'
+);
+select is(
+  (select status::text from public.schedules
+   where location_id = tests.id('loc_a1') and week_start = '2026-12-07'),
+  'published', 'the week stays published'
+);
+create temp table kept as
+  select id from public.shifts
+   where id in (select created_shift_id from public.pdf_import_rows
+                where import_id = tests.id('pdf_a1_pub'));
+select isnt_empty(
+  format($$delete from public.pdf_imports where id = %L returning id$$, tests.id('pdf_a1_pub')),
+  'a completed import can be deleted by its manager'
+);
+select is(
+  (select count(*)::int from public.shifts where id in (select id from kept)), 1,
+  'deleting the import leaves its shifts'
 );
 
 select * from finish();

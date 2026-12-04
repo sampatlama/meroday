@@ -7,7 +7,7 @@ import {
   weekdayFromText,
 } from './dates.ts';
 import { matchName, normalizeName } from './names.ts';
-import { parseTimeRanges } from './times.ts';
+import { parseTimeRanges, type ParsedShiftTime } from './times.ts';
 import type { FilledRect, Member, PageText, RowIssue, RowMetadata, TextItem } from './types.ts';
 
 /**
@@ -260,16 +260,52 @@ function barsOfRow(rects: FilledRect[], maxGap: number): Bar[] {
   return bars;
 }
 
+/** Longer than this, a second time range on a bar is never read as a break. */
+const MAX_PRINTED_BREAK = 120;
+
+const rangeMinutes = (t: ParsedShiftTime): [number, number] => {
+  const start = toMinutes(t.start);
+  return [start, toMinutes(t.end) + (t.overnight ? 1440 : 0)];
+};
+
+/**
+ * Some plans print the break as a bare range on the bar ("P: | 14:30-15 | 12:00-20:30").
+ * A short range lying inside a longer one on the same bar is that break, never the shift.
+ * So is a lone short range on a bar whose paid hours are clearly longer than the range.
+ */
+function readTimes(items: readonly TextItem[]) {
+  const all = items.flatMap((item) => parseTimeRanges(item.str).map((time) => ({ item, time })));
+  const paid = items
+    .map((i) => HOURS_TOKEN.exec(i.str.trim()))
+    .filter((m) => m !== null)
+    .map((m) => (Number(m[1]) + (m[2] ? Number(`0.${m[2]}`) : 0)) * 60)[0];
+  const isBreak = ({ time }: (typeof all)[number]) => {
+    const [start, end] = rangeMinutes(time);
+    if (end - start > MAX_PRINTED_BREAK) return false;
+    if (all.length === 1) return paid !== undefined && paid > end - start + 30;
+    return all.some(({ time: other }) => {
+      const [from, to] = rangeMinutes(other);
+      return from <= start && end <= to && to - from > end - start;
+    });
+  };
+  const breaks = all.filter(isBreak);
+  return {
+    shifts: all.filter((r) => !breaks.includes(r)),
+    breaks: breaks.map((r) => r.time),
+  };
+}
+
 /** Splits a bar that holds several printed time ranges at its gaps (two shifts, same colour). */
 function splitByTimes(bar: Bar): Bar[] {
-  const ranges = bar.items.filter((i) => parseTimeRanges(i.str).length > 0);
+  const { shifts } = readTimes(bar.items);
+  const ranges = [...new Set(shifts.map((r) => r.item))];
   if (ranges.length < 2 || bar.gaps.length === 0) return [bar];
   const result: Bar[] = [];
   let current: Bar = { ...bar, gaps: [], items: [] };
   const cuts = [...bar.gaps].sort((a, b) => a[0] - b[0]);
   for (const [g0, g1] of cuts) {
     const left = bar.items.filter((i) => centerX(i) >= current.x0 && centerX(i) < g1);
-    const leftRanges = left.filter((i) => parseTimeRanges(i.str).length > 0).length;
+    const leftRanges = left.filter((i) => ranges.includes(i)).length;
     if (leftRanges >= 1 && ranges.some((r) => centerX(r) > g1)) {
       result.push({ ...current, x1: g0, items: left });
       current = { ...bar, x0: g1, gaps: [], items: [] };
@@ -503,7 +539,7 @@ export function parseTimeline(
     for (const s of pageSections)
       for (const r of s.rows)
         for (const b of r.bars) {
-          const times = b.items.flatMap((i) => parseTimeRanges(i.str));
+          const times = readTimes(b.items).shifts.map((r) => r.time);
           if (times.length !== 1 || b.items.some((i) => OPENING.test(i.str))) continue;
           const t = times[0]!;
           const start = toMinutes(t.start);
@@ -585,7 +621,8 @@ export function parseTimeline(
           continue;
         }
 
-        const times = ordered.flatMap((i) => parseTimeRanges(i.str));
+        const ranges = readTimes(ordered);
+        const times = ranges.shifts.map((r) => r.time);
         let hours: number | null = null;
         let breakMark = false;
         const nameTexts: string[] = [];
@@ -661,7 +698,14 @@ export function parseTimeline(
         if (fromHours !== null && fromHours < 0) {
           extraIssues.push({ code: 'hoursMismatch', severity: 'warning' });
         }
-        if (fromHours !== null && fromHours >= 0) {
+        // A printed break range is more exact than the drawn gap; paid hours must not contradict it.
+        const written = ranges.breaks[0] ?? null;
+        const writtenMinutes = written ? rangeMinutes(written)[1] - rangeMinutes(written)[0] : 0;
+        if (written && (fromHours === null || Math.abs(fromHours - writtenMinutes) <= 10)) {
+          brk = { minutes: writtenMinutes, start: written.start, end: written.end };
+          breakSource = 'printed';
+        } else if (fromHours !== null && fromHours >= 0) {
+          if (written) extraIssues.push({ code: 'breakConflict', severity: 'warning' });
           if (gapTimes.length > 0) {
             if (Math.abs(fromHours - gapMinutes) <= 10 && fromHours > 0) {
               brk = {
@@ -673,7 +717,7 @@ export function parseTimeline(
             } else {
               brk = { minutes: fromHours, start: null, end: null };
               breakSource = 'hours';
-              extraIssues.push({ code: 'breakConflict', severity: 'warning' });
+              if (!written) extraIssues.push({ code: 'breakConflict', severity: 'warning' });
             }
           } else {
             brk = { minutes: fromHours, start: null, end: null };

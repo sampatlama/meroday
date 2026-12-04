@@ -165,7 +165,8 @@ export const en = {
     confirm: 'Create draft shifts',
     confirmHintPending: '{{count}} rows still need a decision.',
     confirmHintErrors: '{{count}} approved rows still have errors.',
-    confirmHintNone: 'Approve at least one row.',
+    confirmHintNone:
+      'Approve at least one row. Rows with errors need an employee or corrected times first.',
     confirmedTitle: 'Draft shifts created',
     confirmedMessage:
       '{{created}} draft shifts created, {{duplicates}} already existed. Review and publish the schedule when ready.',
@@ -190,6 +191,7 @@ export const en = {
     detailDay: 'Day in the PDF: {{label}}',
     detailHours: 'Paid hours printed: {{hours}}',
     detailBar: 'Bar drawn from {{start}} to {{end}}',
+    breakSource_printed: 'printed on the bar',
     breakSource_barGapAndHours: 'from bar gap and hours',
     breakSource_hours: 'from printed hours',
     breakSource_barGap: 'from bar gap only',
@@ -213,8 +215,10 @@ export const en = {
     deleteFileShort: 'Delete PDF?',
     deleteFileConfirm: 'Delete the PDF? Shifts are kept.',
     fileDeletedShort: 'PDF deleted',
+    confirmPublished: 'Add to published week and notify staff',
+    deleteKeepShifts: 'Delete import (shifts stay)',
     openedExisting:
-      'This PDF was already uploaded for this location. This is the existing import; nothing was duplicated.',
+      'This PDF was already uploaded for this location. This is the existing import; nothing was duplicated. To read the file afresh, delete this import and upload it again.',
   },
   importIssues: {
     unmatchedEmployee: 'No matching employee – choose one or skip this row.',
@@ -691,7 +695,8 @@ export const en = {
       'This looks like a scanned PDF, but text recognition is not set up. Please contact support.',
     importNoShifts: 'No shifts were found in this PDF.',
     importFailed: 'The PDF could not be processed.',
-    importPublished: 'That week is already published. Imports only create draft shifts.',
+    importPublished:
+      'That week is already published. Press again to add the shifts there; the employees concerned are notified.',
     importNotReviewed: 'Decide on every row, and fix approved rows with errors, first.',
     importAlreadyConfirmed: 'This import has already been confirmed.',
     overlap: 'This overlaps with another shift of the same person.',

@@ -305,12 +305,19 @@ export interface ConfirmResult {
   scheduleIds: string[];
 }
 
-/** Atomically creates DRAFT shifts from approved rows (never publishes). */
+/**
+ * Atomically creates shifts from approved rows. Never publishes a week; adds to an already
+ * published week only with `allowPublished` (the employees concerned are notified).
+ */
 export async function confirmImport(
   client: AppSupabaseClient,
   importId: string,
+  options: { allowPublished?: boolean } = {},
 ): Promise<ConfirmResult> {
-  const { data, error } = await client.rpc('confirm_pdf_import', { p_import_id: importId });
+  const { data, error } = await client.rpc('confirm_pdf_import', {
+    p_import_id: importId,
+    p_allow_published: options.allowPublished ?? false,
+  });
   if (error) throw error;
   const result = data as { created: number; duplicates: number; schedule_ids: string[] };
   return {
@@ -344,7 +351,7 @@ export async function originalPdfUrl(client: AppSupabaseClient, path: string): P
   return data.signedUrl;
 }
 
-/** Removes an unfinished import and its file (completed import records are kept). */
+/** Removes an import and its file. Shifts created from it are not touched. */
 export async function deleteImport(client: AppSupabaseClient, item: PdfImport): Promise<void> {
   const { error } = await client.from('pdf_imports').delete().eq('id', item.id);
   if (error) throw error;

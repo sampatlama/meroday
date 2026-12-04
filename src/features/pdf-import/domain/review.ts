@@ -75,7 +75,7 @@ export interface RowDetails {
   printedDate: string | null;
   printedHours: number | null;
   barTimes: { start: string; end: string } | null;
-  breakSource: 'barGapAndHours' | 'hours' | 'barGap' | null;
+  breakSource: 'printed' | 'barGapAndHours' | 'hours' | 'barGap' | null;
   breakGaps: { start: string; end: string }[];
   extraLabels: string[];
   ignoredLabels: string[];
@@ -102,7 +102,12 @@ export function rowDetails(metadata: Record<string, unknown> | null | undefined)
     printedHours: typeof m.printedHours === 'number' ? m.printedHours : null,
     barTimes: span(m.barTimes),
     breakSource:
-      source === 'barGapAndHours' || source === 'hours' || source === 'barGap' ? source : null,
+      source === 'printed' ||
+      source === 'barGapAndHours' ||
+      source === 'hours' ||
+      source === 'barGap'
+        ? source
+        : null,
     breakGaps: Array.isArray(m.breakGaps)
       ? m.breakGaps.map(span).filter((g): g is { start: string; end: string } => g !== null)
       : [],
