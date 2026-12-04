@@ -316,6 +316,7 @@ foreign key**, so history survives deletes. The table is append-only for clients
 | `set_my_avatar(path) → previous_path`                                                                                                      | Points the profile at an own object in the `avatars` bucket (null removes)                                                                                   |
 | `submit_change_request` / `cancel_change_request` / `review_change_request`                                                                | Correction requests for restricted data (table `profile_change_requests`)                                                                                    |
 | `list_orphaned_avatars(limit)`                                                                                                             | Service role only: unreferenced picture files for the retention job                                                                                          |
+| `get_team_status(business_id) → jsonb`                                                                                                     | Live Team: any active member; members with name, role, avatar path and current/next released shift (+ breaks); see below                                     |
 | `export_my_data() → jsonb`                                                                                                                 | The caller's own data as JSON (RLS applies; no push tokens)                                                                                                  |
 | `register_push_device(installation_id, expo_push_token, platform, app_version)` / `unregister_push_device(installation_id)`                | Store/remove this installation's push token for the caller (see NOTIFICATIONS.md)                                                                            |
 
@@ -330,30 +331,49 @@ Service-role only (used by the `send-push` Edge Function): `enqueue_shift_remind
 `is_member`, `has_role`, `is_owner`, `can_manage_location`, `can_manage_membership`,
 `is_own_membership`, `schedule_is_released`, `can_manage_shift`, `can_view_profile`,
 `can_manage_invitation`, `can_manage_roster_object`, `location_timezone`,
-`is_valid_timezone`, `is_end_user_request`. All are `SECURITY DEFINER` with an empty
+`is_valid_timezone`, `is_end_user_request`, `can_receive_team_status`. All are `SECURITY DEFINER` with an empty
 `search_path`, and they only answer questions about the **current** user.
 
 ### Triggers
 
-| Trigger                                        | Effect                                                                  |
-| ---------------------------------------------- | ----------------------------------------------------------------------- |
-| `on_auth_user_created` / `…email_changed`      | Create or sync `profiles`                                               |
-| `memberships_guard_update`                     | Immutable keys, no self role change, keeps the last owner               |
-| `schedules_guard_write`                        | Drafts only on insert, valid status transitions, sets publish metadata  |
-| `schedules_notify_published`                   | Creates notifications on publish                                        |
-| `shifts_notify_change`                         | `shift_updated` / `shift_cancelled` for changes to published shifts     |
-| `invitations_notify`                           | `invitation` notification for an existing account with that email       |
-| `notifications_guard_recipient`                | Recipient must be a member, except for invitation notices               |
-| `shifts_validate`                              | Week range in local time, active member, archived lock                  |
-| `shift_breaks_validate`, `shifts_check_breaks` | Breaks stay inside shifts; archived lock                                |
-| `pdf_imports_set_uploader`                     | `uploaded_by` from the session                                          |
-| `pdf_imports_set_retention`                    | `retain_until` from the business retention setting                      |
-| `pdf_import_rows_validate`                     | Recomputes blocking errors, records reviewer, freezes imported rows     |
-| `pdf_import_rows_validate_break`               | Break inside the shift (`breakOutsideShift`), keeps `break_end` in sync |
-| `pdf_import_rows_learn_alias`                  | Learns a manager-corrected name as a roster alias on import             |
-| `shifts_notify_change`                         | Notifies employees about changes to published shifts                    |
-| `*_audit`                                      | Audit log                                                               |
-| `*_set_updated_at`                             | `updated_at`                                                            |
+| Trigger                                                                   | Effect                                                                            |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `on_auth_user_created` / `…email_changed`                                 | Create or sync `profiles`                                                         |
+| `memberships_guard_update`                                                | Immutable keys, no self role change, keeps the last owner                         |
+| `schedules_guard_write`                                                   | Drafts only on insert, valid status transitions, sets publish metadata            |
+| `schedules_notify_published`                                              | Creates notifications on publish                                                  |
+| `shifts_notify_change`                                                    | `shift_updated` / `shift_cancelled` for changes to published shifts               |
+| `invitations_notify`                                                      | `invitation` notification for an existing account with that email                 |
+| `notifications_guard_recipient`                                           | Recipient must be a member, except for invitation notices                         |
+| `shifts_validate`                                                         | Week range in local time, active member, archived lock                            |
+| `shift_breaks_validate`, `shifts_check_breaks`                            | Breaks stay inside shifts; archived lock                                          |
+| `pdf_imports_set_uploader`                                                | `uploaded_by` from the session                                                    |
+| `pdf_imports_set_retention`                                               | `retain_until` from the business retention setting                                |
+| `pdf_import_rows_validate`                                                | Recomputes blocking errors, records reviewer, freezes imported rows               |
+| `pdf_import_rows_validate_break`                                          | Break inside the shift (`breakOutsideShift`), keeps `break_end` in sync           |
+| `pdf_import_rows_learn_alias`                                             | Learns a manager-corrected name as a roster alias on import                       |
+| `shifts_notify_change`                                                    | Notifies employees about changes to published shifts                              |
+| `*_team_status*` (shifts, shift_breaks, schedules, memberships, profiles) | Content-free `team_changed` Realtime broadcast for Live Team (released data only) |
+| `*_audit`                                                                 | Audit log                                                                         |
+| `*_set_updated_at`                                                        | `updated_at`                                                                      |
+
+## Live Team status (migration 20261212090000)
+
+Who is working is **derived, never stored**: `get_team_status(business_id)` (SECURITY DEFINER,
+active members only, else `42501`) returns the business timezone, the server time and, per
+active member, `membership_id`, `full_name`, `role`, `avatar_path` and up to two released shifts
+(`status = 'scheduled'` in a published/archived schedule, `ends_at > now()`) with their breaks and
+location name. No emails, notes or employee details. The app computes working / upcoming
+(later the same local day) / off duty from these and the clock (`features/team-status/domain`).
+The lateral lookup uses `shifts_membership_starts_idx` (bounded by `starts_at > now() - 24 h`), so
+no new index was needed.
+
+Changes that can affect status (released shifts and breaks, schedule status, membership
+status/role, profile name/picture) send one content-free `team_changed` broadcast per business
+and statement via `realtime.send` on the **private** topic `team-status:<business_id>`;
+`realtime.send` never raises, so writes are never blocked. A `realtime.messages` SELECT policy
+(`private.can_receive_team_status`) lets only active members of that business subscribe; there
+is no INSERT policy, so clients cannot send on it. Draft edits send nothing.
 
 ## Storage
 
@@ -379,6 +399,7 @@ with short-lived signed URLs.
 | `20261204090100_push_notifications.sql`      | Push devices, preferences, deliveries, reminders, invitation notice |
 | `20261205090000_account_deletion_export.sql` | Account deletion and data export                                    |
 | `20261206090000_pdf_timeline_import.sql`     | Row metadata, editable break start, `roster_name_aliases`           |
+| `20261212090000_live_team_status.sql`        | `get_team_status`, Live Team Realtime signal, colleague avatars     |
 
 Never edit a migration that has been applied to a shared or hosted database; add a new one.
 (The files above have not been deployed anywhere yet.)

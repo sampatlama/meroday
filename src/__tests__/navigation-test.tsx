@@ -160,6 +160,24 @@ describe('role-based navigation', () => {
     expect(router.getPathname()).toBe('/manager/dashboard');
   });
 
+  it.each([
+    ['owner', '/manager/dashboard'],
+    ['manager', '/manager/dashboard'],
+    ['employee', '/employee/home'],
+  ] as const)('%s can open Live Team from the home screen', async (role, home) => {
+    mockAccess = ready(role);
+    const router = await renderRouter(APP_DIR, { initialUrl: home });
+    await fireEvent.press(screen.getByTestId('live-team-card'));
+    expect(router.getPathname()).toBe('/live-team');
+    expect(screen.getByTestId('screen-live-team')).toBeOnTheScreen();
+  });
+
+  it('Live Team is not reachable without a business', async () => {
+    mockAccess = noBusiness;
+    const router = await renderRouter(APP_DIR, { initialUrl: '/live-team' });
+    expect(router.getPathname()).not.toBe('/live-team');
+  });
+
   it('manager can open the invite screen from the team tab', async () => {
     mockAccess = ready('manager');
     const router = await renderRouter(APP_DIR, { initialUrl: '/manager/employees' });

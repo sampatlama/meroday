@@ -130,6 +130,7 @@ function RootNavigator() {
           name="notification-settings"
           options={modalHeader(t('notifications.title'))}
         />
+        <Stack.Screen name="live-team" options={modalHeader(t('liveTeam.title'))} />
       </Stack.Protected>
 
       <Stack.Protected guard={employee}>

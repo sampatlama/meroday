@@ -34,6 +34,8 @@ src/app/
 Employee stack screens (header with back button): `/shift/[id]` (shift detail) and
 `/calendar-sync` (calendar export, optional `?shiftId=` preselects a shift).
 `/notification-settings` (push permission and preferences; managers and employees, from Profile).
+`/live-team` (Live Team: who is working now, upcoming today, off duty; every role, opened from
+the card on the manager dashboard and the employee home).
 
 Route files only re-export screen components from `src/features/*/screens`.
 
@@ -52,7 +54,7 @@ memberships the server returns under RLS (see [AUTHENTICATION.md](../AUTHENTICAT
 | `onboarding/*`                                         | signed in without a business, or owner without a location |
 | `manager/*`, `invite-member`, `locations`              | active business role is owner or manager                  |
 | `employee/*`, `shift/[id]`, `calendar-sync`            | active business role is employee                          |
-| `notification-settings`                                | signed in with an active business (any role)              |
+| `notification-settings`, `live-team`                   | signed in with an active business (any role)              |
 | `invite`, `reset-password`, `auth-callback`            | always (opened from links)                                |
 | `dev/components`                                       | development builds                                        |
 

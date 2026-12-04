@@ -18,6 +18,7 @@ import {
   useShiftsBetween,
   type Shift,
 } from '@/features/scheduling';
+import { LiveTeamCard } from '@/features/team-status';
 import {
   AppText,
   Button,
@@ -183,6 +184,8 @@ export function EmployeeHomeScreen() {
           ) : null}
         </>
       )}
+
+      <LiveTeamCard />
 
       <Section title={t('employeeHome.recentChanges')}>
         {changes.isPending ? (

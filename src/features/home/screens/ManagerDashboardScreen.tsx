@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { firstNameOf, useMyProfile } from '@/features/auth/hooks/useMyProfile';
 import { groupShiftsByDay, ShiftCard, totalPlannedMinutes } from '@/features/scheduling';
 import { useShiftLabels, useShiftsBetween } from '@/features/scheduling/hooks/useShifts';
+import { LiveTeamCard } from '@/features/team-status';
 import {
   Card,
   EmptyState,
@@ -43,6 +44,8 @@ export function ManagerDashboardScreen() {
         overline={formatLongDate(today, locale)}
         title={t(`greeting.${greetingPeriod()}`, { name: firstName })}
       />
+
+      <LiveTeamCard />
 
       {shifts.isPending ? (
         <>

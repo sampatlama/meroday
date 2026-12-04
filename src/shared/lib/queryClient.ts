@@ -48,4 +48,5 @@ export const queryKeys = {
   catalog: (businessId: string) => ['catalog', businessId] as const,
   shift: (shiftId: string) => ['shifts', 'byId', shiftId] as const,
   scheduleChanges: (businessId: string) => ['scheduleChanges', businessId] as const,
+  teamStatus: (businessId: string) => ['teamStatus', businessId] as const,
 };
