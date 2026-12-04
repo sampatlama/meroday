@@ -317,6 +317,7 @@ foreign key**, so history survives deletes. The table is append-only for clients
 | `submit_change_request` / `cancel_change_request` / `review_change_request`                                                                | Correction requests for restricted data (table `profile_change_requests`)                                                                                    |
 | `list_orphaned_avatars(limit)`                                                                                                             | Service role only: unreferenced picture files for the retention job                                                                                          |
 | `get_team_status(business_id) → jsonb`                                                                                                     | Live Team: any active member; members with name, role, avatar path and current/next released shift (+ breaks); see below                                     |
+| `get_my_shift_overlaps(business_id, from, to) → table`                                                                                     | Team overlap: any active member, own released shifts only; same-location colleagues’ names and the overlapping interval (clipped), range ≤ 62 days           |
 | `export_my_data() → jsonb`                                                                                                                 | The caller's own data as JSON (RLS applies; no push tokens)                                                                                                  |
 | `register_push_device(installation_id, expo_push_token, platform, app_version)` / `unregister_push_device(installation_id)`                | Store/remove this installation's push token for the caller (see NOTIFICATIONS.md)                                                                            |
 
@@ -400,6 +401,7 @@ with short-lived signed URLs.
 | `20261205090000_account_deletion_export.sql` | Account deletion and data export                                    |
 | `20261206090000_pdf_timeline_import.sql`     | Row metadata, editable break start, `roster_name_aliases`           |
 | `20261212090000_live_team_status.sql`        | `get_team_status`, Live Team Realtime signal, colleague avatars     |
+| `20261213090000_shift_overlaps.sql`          | `get_my_shift_overlaps`                                             |
 
 Never edit a migration that has been applied to a shared or hosted database; add a new one.
 (The files above have not been deployed anywhere yet.)

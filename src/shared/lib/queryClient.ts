@@ -42,6 +42,9 @@ export const queryKeys = {
   schedule: (locationId: string, weekStart: string) => ['schedule', locationId, weekStart] as const,
   shifts: (businessId: string, from: string, to: string) =>
     ['shifts', businessId, from, to] as const,
+  /** Nested under `shifts` so schedule edits refresh it too. */
+  shiftOverlaps: (businessId: string, from: string, to: string) =>
+    ['shifts', businessId, 'overlaps', from, to] as const,
   allShifts: ['shifts'] as const,
   allSchedules: ['schedule'] as const,
   rosterMembers: (businessId: string) => ['rosterMembers', businessId] as const,

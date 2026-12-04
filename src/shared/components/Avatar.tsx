@@ -5,7 +5,7 @@ import { colors, radius } from '@/shared/theme';
 
 import { AppText } from './AppText';
 
-const SIZES = { sm: 36, md: 44, lg: 64, xl: 96 } as const;
+const SIZES = { xs: 24, sm: 36, md: 44, lg: 64, xl: 96 } as const;
 
 export function getInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -43,7 +43,7 @@ export function Avatar({ name, size = 'md', uri, testID }: AvatarProps) {
         />
       ) : (
         <AppText
-          variant={size === 'lg' || size === 'xl' ? 'heading' : 'label'}
+          variant={size === 'lg' || size === 'xl' ? 'heading' : size === 'xs' ? 'caption' : 'label'}
           tone="accent"
           maxFontSizeMultiplier={1}
         >

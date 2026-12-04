@@ -7,7 +7,12 @@ import { queryKeys } from '@/shared/lib/queryClient';
 import { requireSupabase } from '@/shared/lib/supabase';
 import { zonedTimeToUtc, type DateKey } from '@/shared/utils/datetime';
 
-import { fetchCatalog, fetchRosterMembers, fetchShiftsInRange } from '../api/scheduleApi';
+import {
+  fetchCatalog,
+  fetchMyShiftOverlaps,
+  fetchRosterMembers,
+  fetchShiftsInRange,
+} from '../api/scheduleApi';
 import type { Shift } from '../domain/types';
 
 /**
@@ -42,6 +47,18 @@ export function useShiftsBetween(
   }, [query.data, options?.ownOnly, membership?.id]);
 
   return { ...query, data };
+}
+
+/** Colleagues overlapping the employee's own shifts that start between two local days. */
+export function useMyShiftOverlaps(fromDay: DateKey, toDayExclusive: DateKey) {
+  const businessId = useActiveMembership()?.businessId ?? '';
+  const fromIso = zonedTimeToUtc(fromDay, '00:00').toISOString();
+  const toIso = zonedTimeToUtc(toDayExclusive, '00:00').toISOString();
+  return useQuery({
+    queryKey: queryKeys.shiftOverlaps(businessId, fromIso, toIso),
+    queryFn: () => fetchMyShiftOverlaps(requireSupabase(), businessId, fromIso, toIso),
+    enabled: Boolean(businessId),
+  });
 }
 
 /** Names for ids shown on shift cards (positions, locations and, for managers, people). */

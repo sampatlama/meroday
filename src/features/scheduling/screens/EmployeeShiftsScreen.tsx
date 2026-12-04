@@ -33,11 +33,13 @@ import { formatMinutesAsHours } from '@/shared/utils/duration';
 
 import { MonthCalendar } from '../components/MonthCalendar';
 import { ShiftCard } from '../components/ShiftCard';
+import { TeamOverlapNote } from '../components/TeamOverlapNote';
 import { WeekNavigator } from '../components/WeekNavigator';
 import { WeekStrip } from '../components/WeekStrip';
 import { shiftsStartingBetween, summarizePlanned } from '../domain/employeeOverview';
+import { describeOverlaps } from '../domain/teamOverlap';
 import { groupShiftsByDay, totalPlannedMinutes } from '../domain/workingHours';
-import { useShiftLabels, useShiftsBetween } from '../hooks/useShifts';
+import { useMyShiftOverlaps, useShiftLabels, useShiftsBetween } from '../hooks/useShifts';
 
 type ViewMode = 'week' | 'month';
 
@@ -58,6 +60,8 @@ export function EmployeeShiftsScreen() {
       : [grid[0] ?? monthStart, addDays(grid[grid.length - 1] ?? monthStart, 1)];
   const shifts = useShiftsBetween(from, to, { ownOnly: true });
   const labels = useShiftLabels();
+  // Secondary information: the shifts stay usable while it loads or if it fails.
+  const overlaps = useMyShiftOverlaps(from, to);
 
   const byDay = useMemo(() => groupShiftsByDay(shifts.data ?? []), [shifts.data]);
   const minutesByDay = useMemo(() => {
@@ -174,14 +178,20 @@ export function EmployeeShiftsScreen() {
           <ErrorState message={t(errorKey(shifts.error))} onRetry={() => shifts.refetch()} />
         ) : dayShifts.length > 0 ? (
           dayShifts.map((shift) => (
-            <ShiftCard
-              key={shift.id}
-              testID={`shift-${shift.id}`}
-              shift={shift}
-              positionName={labels.position(shift.positionId)}
-              locationName={labels.location(shift.locationId)}
-              onPress={() => router.push({ pathname: '/shift/[id]', params: { id: shift.id } })}
-            />
+            <View key={shift.id} style={styles.shift}>
+              <ShiftCard
+                testID={`shift-${shift.id}`}
+                shift={shift}
+                positionName={labels.position(shift.positionId)}
+                locationName={labels.location(shift.locationId)}
+                onPress={() => router.push({ pathname: '/shift/[id]', params: { id: shift.id } })}
+              />
+              <TeamOverlapNote
+                shift={shift}
+                testID={`overlap-${shift.id}`}
+                overlaps={describeOverlaps(shift, overlaps.data ?? [])}
+              />
+            </View>
           ))
         ) : (
           <Card>
@@ -199,6 +209,9 @@ export function EmployeeShiftsScreen() {
 }
 
 const styles = StyleSheet.create({
+  shift: {
+    gap: spacing.sm,
+  },
   monthRow: {
     flexDirection: 'row',
     alignItems: 'center',

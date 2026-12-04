@@ -3,6 +3,7 @@ import type { AppSupabaseClient } from '@/shared/lib/supabase';
 import type { DateKey } from '@/shared/utils/datetime';
 
 import type { NotificationRecord } from '../domain/scheduleChanges';
+import type { ShiftOverlap } from '../domain/teamOverlap';
 import type { Schedule, Shift, ShiftBreak } from '../domain/types';
 
 /**
@@ -124,6 +125,32 @@ export async function fetchShiftsInRange(
     .order('starts_at');
   if (error) throw error;
   return ((data ?? []) as unknown as ShiftRow[]).map(mapShift);
+}
+
+/**
+ * Colleagues overlapping the caller's own shifts that start within [from, to). Employees
+ * cannot read colleagues' shifts under RLS; this SECURITY DEFINER RPC returns only names and
+ * the overlapping time at the same location.
+ */
+export async function fetchMyShiftOverlaps(
+  client: AppSupabaseClient,
+  businessId: string,
+  fromIso: string,
+  toIso: string,
+): Promise<ShiftOverlap[]> {
+  const { data, error } = await client.rpc('get_my_shift_overlaps', {
+    p_business_id: businessId,
+    p_from: fromIso,
+    p_to: toIso,
+  });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    shiftId: row.shift_id,
+    membershipId: row.membership_id,
+    fullName: row.full_name,
+    startsAt: row.overlap_starts_at,
+    endsAt: row.overlap_ends_at,
+  }));
 }
 
 export interface SaveShiftInput {

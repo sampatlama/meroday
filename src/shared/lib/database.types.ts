@@ -1327,6 +1327,16 @@ export type Database = {
           role: Database['public']['Enums']['membership_role'];
         }[];
       };
+      get_my_shift_overlaps: {
+        Args: { p_business_id: string; p_from: string; p_to: string };
+        Returns: {
+          full_name: string;
+          membership_id: string;
+          overlap_ends_at: string;
+          overlap_starts_at: string;
+          shift_id: string;
+        }[];
+      };
       get_team_status: { Args: { p_business_id: string }; Returns: Json };
       list_orphaned_avatars: { Args: { p_limit?: number }; Returns: string[] };
       pending_push_receipts: {
