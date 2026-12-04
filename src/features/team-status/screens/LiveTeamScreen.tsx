@@ -11,7 +11,6 @@ import {
   EmptyState,
   ErrorState,
   ListItem,
-  Notice,
   Screen,
   Section,
   SkeletonCard,
@@ -21,11 +20,12 @@ import {
 } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
 import { errorKey } from '@/shared/lib/errors';
-import { colors, radius, spacing } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 import { formatDateTime, formatTime } from '@/shared/utils/datetime';
 
 import { LiveIndicator } from '../components/LiveIndicator';
-import { dayDistance, type TeamMemberStatus } from '../domain/teamStatus';
+import { RING_INSET, ShiftProgressRing } from '../components/ShiftProgressRing';
+import { dayDistance, shiftProgress, type TeamMemberStatus } from '../domain/teamStatus';
 import { useTeamStatus } from '../hooks/useTeamStatus';
 
 /** Search appears only for teams large enough to need it. */
@@ -81,12 +81,26 @@ export function LiveTeamScreen() {
         title={isMe ? `${nameOf(m)} (${t('liveTeam.you')})` : nameOf(m)}
         subtitle={[t(`roles.${m.role}`), ...subtitle].filter(Boolean).join(' · ')}
         leading={
-          <View>
-            <Avatar name={nameOf(m)} uri={m.avatarPath ? avatarUrls.data?.[m.avatarPath] : null} />
-            {m.status === 'working' ? (
-              <View style={[styles.dot, m.onBreakUntil ? styles.dotBreak : styles.dotWorking]} />
-            ) : null}
-          </View>
+          m.status === 'working' && m.currentShift ? (
+            <ShiftProgressRing
+              testID={`live-team-ring-${m.membershipId}`}
+              progress={shiftProgress(m.currentShift, now)}
+              size={AVATAR_SIZE}
+              color={m.onBreakUntil ? colors.warning : colors.success}
+            >
+              <Avatar
+                name={nameOf(m)}
+                uri={m.avatarPath ? avatarUrls.data?.[m.avatarPath] : null}
+              />
+            </ShiftProgressRing>
+          ) : (
+            <View style={styles.ringless}>
+              <Avatar
+                name={nameOf(m)}
+                uri={m.avatarPath ? avatarUrls.data?.[m.avatarPath] : null}
+              />
+            </View>
+          )
         }
         trailing={
           m.status === 'working' ? (
@@ -129,7 +143,6 @@ export function LiveTeamScreen() {
       <View style={styles.header}>
         <LiveIndicator connection={connection} />
       </View>
-      <Notice message={t('liveTeam.note')} />
 
       {query.isPending ? (
         <>
@@ -211,7 +224,8 @@ export function LiveTeamScreen() {
   );
 }
 
-const DOT = 12;
+/** Avatar `md` diameter. */
+const AVATAR_SIZE = 44;
 
 const styles = StyleSheet.create({
   header: {
@@ -220,16 +234,5 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
   },
   list: { paddingVertical: spacing.xs },
-  dot: {
-    position: 'absolute',
-    right: -1,
-    bottom: -1,
-    width: DOT,
-    height: DOT,
-    borderRadius: radius.pill,
-    borderWidth: 2,
-    borderColor: colors.surface,
-  },
-  dotWorking: { backgroundColor: colors.success },
-  dotBreak: { backgroundColor: colors.warning },
+  ringless: { padding: RING_INSET },
 });

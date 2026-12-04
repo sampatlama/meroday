@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 
 describe('LiveTeamScreen', () => {
-  it('groups members by status with counts, times and the explanatory note', async () => {
+  it('groups members by status with counts and times', async () => {
     mockMembers = [
       m('me', 'Sam', [
         s('2026-12-04T07:00:00Z', '2026-12-04T15:00:00Z', [
@@ -68,9 +68,6 @@ describe('LiveTeamScreen', () => {
     expect(buildTeamOverview(mockMembers, mockNow, mockTz).total).toBe(4);
     await render(<LiveTeamScreen />);
 
-    expect(
-      screen.getByText('Team availability is based on the scheduled shifts.'),
-    ).toBeOnTheScreen();
     expect(screen.getByTestId('live-indicator-live')).toBeOnTheScreen();
     expect(screen.getByLabelText('Working now: 1')).toBeOnTheScreen();
     expect(screen.getByLabelText('Starting later today: 1')).toBeOnTheScreen();
@@ -78,6 +75,11 @@ describe('LiveTeamScreen', () => {
     expect(screen.getByLabelText('Team members: 4')).toBeOnTheScreen();
 
     expect(screen.getByText('Sam (You)')).toBeOnTheScreen();
+    // Shift progress ring only around people who are working.
+    expect(
+      screen.getByTestId('live-team-ring-me', { includeHiddenElements: true }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('live-team-ring-u', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByText('Employee · 08:00–16:00 · Villach')).toBeOnTheScreen();
     expect(screen.getByText('Break until 11:15')).toBeOnTheScreen();
     expect(screen.getByText('Employee · 17:00–22:00 · Villach')).toBeOnTheScreen();

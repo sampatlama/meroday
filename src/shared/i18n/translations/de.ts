@@ -273,7 +273,6 @@ export const de: Translations = {
     live: 'Live',
     connecting: 'Verbinde…',
     offline: 'Aktualisierung pausiert',
-    note: 'Die Verfügbarkeit des Teams basiert auf den geplanten Schichten.',
     total: 'Teammitglieder',
     workingCount: 'Arbeiten gerade',
     upcomingCount: 'Beginnen heute noch',

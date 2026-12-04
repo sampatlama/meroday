@@ -3,6 +3,7 @@ import {
   dayDistance,
   memberStatus,
   nextStatusChange,
+  shiftProgress,
   type TeamMember,
   type TeamShift,
 } from '../teamStatus';
@@ -163,5 +164,18 @@ describe('dayDistance', () => {
     expect(dayDistance(new Date('2026-12-04T22:00:00Z'), now, VIENNA)).toBe(0);
     expect(dayDistance(new Date('2026-12-04T23:30:00Z'), now, VIENNA)).toBe(1);
     expect(dayDistance(new Date('2026-12-07T08:00:00Z'), now, VIENNA)).toBe(3);
+  });
+});
+
+describe('shiftProgress', () => {
+  const s = { startsAt: '2026-12-04T08:00:00Z', endsAt: '2026-12-04T16:00:00Z' };
+  it('runs from 0 at the start to 1 at the end', () => {
+    expect(shiftProgress(s, new Date('2026-12-04T08:00:00Z'))).toBe(0);
+    expect(shiftProgress(s, new Date('2026-12-04T12:00:00Z'))).toBe(0.5);
+    expect(shiftProgress(s, new Date('2026-12-04T16:00:00Z'))).toBe(1);
+  });
+  it('is clamped outside the shift', () => {
+    expect(shiftProgress(s, new Date('2026-12-04T07:00:00Z'))).toBe(0);
+    expect(shiftProgress(s, new Date('2026-12-04T17:00:00Z'))).toBe(1);
   });
 });
