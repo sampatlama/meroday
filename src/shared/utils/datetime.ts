@@ -157,8 +157,17 @@ function dateKeyToNoon(key: DateKey): Date {
 }
 
 /** e.g. "08:30" — 24h clock in both languages, as is standard in Austria. */
-export function formatTime(date: Date, locale: SupportedLocale): string {
-  return formatter(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
+export function formatTime(
+  date: Date,
+  locale: SupportedLocale,
+  timeZone: string = APP_TIMEZONE,
+): string {
+  return formatter(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone,
+  }).format(date);
 }
 
 /** e.g. "Mo." / "Mon" */
@@ -233,9 +242,14 @@ export function formatShortDate(key: DateKey, locale: SupportedLocale): string {
   );
 }
 
-/** e.g. "1. Dez., 08:30" for an instant, in Vienna time. */
-export function formatDateTime(date: Date, locale: SupportedLocale): string {
+/** e.g. "1. Dez., 08:30" for an instant, in Vienna time (or `timeZone`). */
+export function formatDateTime(
+  date: Date,
+  locale: SupportedLocale,
+  timeZone: string = APP_TIMEZONE,
+): string {
   return formatter(locale, {
+    timeZone,
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

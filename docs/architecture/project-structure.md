@@ -24,7 +24,8 @@ meroday/
 │   │   ├── scheduling/
 │   │   ├── roster-import/
 │   │   ├── calendar/
-│   │   └── notifications/
+│   │   ├── notifications/
+│   │   └── team-status/      Live Team (status derived from released shifts)
 │   └── shared/               Feature-independent building blocks
 │       ├── components/       Design-system components (see design-system.md)
 │       ├── constants/        Product constants (timezone, locales)

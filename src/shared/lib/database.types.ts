@@ -1327,6 +1327,7 @@ export type Database = {
           role: Database['public']['Enums']['membership_role'];
         }[];
       };
+      get_team_status: { Args: { p_business_id: string }; Returns: Json };
       list_orphaned_avatars: { Args: { p_limit?: number }; Returns: string[] };
       pending_push_receipts: {
         Args: { p_limit?: number };
