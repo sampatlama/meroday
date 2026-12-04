@@ -268,7 +268,6 @@ export const en = {
     live: 'Live',
     connecting: 'Connecting…',
     offline: 'Updates paused',
-    note: 'Team availability is based on the scheduled shifts.',
     total: 'Team members',
     workingCount: 'Working now',
     upcomingCount: 'Starting later today',

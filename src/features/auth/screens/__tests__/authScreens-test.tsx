@@ -108,6 +108,15 @@ describe('SignInScreen', () => {
     await fireEvent.press(screen.getByTestId('sign-in-submit'));
     expect(await screen.findByText('Email or password is incorrect.')).toBeOnTheScreen();
   });
+  it('switches between German and English before signing in', async () => {
+    await renderRouter(routes, { initialUrl: '/sign-in', wrapper });
+    expect(screen.getByText('Welcome back')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('sign-in-language-de'));
+    expect(useLocaleStore.getState().locale).toBe('de');
+    expect(screen.getByTestId('sign-in-submit')).toHaveTextContent(/Anmelden/);
+    await fireEvent.press(screen.getByTestId('sign-in-language-en'));
+    expect(useLocaleStore.getState().locale).toBe('en');
+  });
 });
 
 describe('SignUpScreen', () => {

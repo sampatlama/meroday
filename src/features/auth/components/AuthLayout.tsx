@@ -9,26 +9,38 @@ export interface AuthLayoutProps {
   subtitle?: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** Shown at the right of the brand row (e.g. the language switch). */
+  headerAccessory?: ReactNode;
   testID?: string;
 }
 
 /** Shared frame for signed-out screens: brand mark, title, form, footer links. */
-export function AuthLayout({ title, subtitle, children, footer, testID }: AuthLayoutProps) {
+export function AuthLayout({
+  title,
+  subtitle,
+  children,
+  footer,
+  headerAccessory,
+  testID,
+}: AuthLayoutProps) {
   return (
     <Screen edges={['top', 'bottom']} testID={testID}>
-      <View
-        style={styles.brand}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <View style={styles.mark}>
-          <AppText variant="heading" tone="inverse">
-            M
+      <View style={styles.topRow}>
+        <View
+          style={styles.brand}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <View style={styles.mark}>
+            <AppText variant="heading" tone="inverse">
+              M
+            </AppText>
+          </View>
+          <AppText variant="subheading" tone="accent">
+            Meroday
           </AppText>
         </View>
-        <AppText variant="subheading" tone="accent">
-          Meroday
-        </AppText>
+        {headerAccessory ? <View style={styles.accessory}>{headerAccessory}</View> : null}
       </View>
       <View style={styles.header}>
         <AppText variant="title" accessibilityRole="header">
@@ -43,11 +55,19 @@ export function AuthLayout({ title, subtitle, children, footer, testID }: AuthLa
 }
 
 const styles = StyleSheet.create({
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    marginTop: spacing.lg,
+  },
+  accessory: { width: 128 },
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginTop: spacing.lg,
   },
   mark: {
     width: 36,

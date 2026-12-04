@@ -2,8 +2,9 @@ import { useMutation } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { Button, Notice, TextField } from '@/shared/components';
-import { useTranslation, type TranslationKey } from '@/shared/i18n';
+import { Button, Notice, SegmentedControl, TextField } from '@/shared/components';
+import type { SupportedLocale } from '@/shared/constants/app';
+import { useLocaleStore, useTranslation, type TranslationKey } from '@/shared/i18n';
 import { errorKey } from '@/shared/lib/errors';
 import { requireSupabase } from '@/shared/lib/supabase';
 
@@ -12,7 +13,8 @@ import { AuthLayout } from '../components/AuthLayout';
 import { fieldErrors, signInSchema } from '../domain/schemas';
 
 export function SignInScreen() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const setLocale = useLocaleStore((s) => s.setLocale);
   const params = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(params.email ?? '');
   const [password, setPassword] = useState('');
@@ -40,6 +42,20 @@ export function SignInScreen() {
       testID="screen-sign-in"
       title={t('auth.signInTitle')}
       subtitle={t('auth.signInSubtitle')}
+      headerAccessory={
+        // Before sign-in there is no profile yet, so the choice only changes this device's UI;
+        // after sign-in the language saved on the profile applies.
+        <SegmentedControl<SupportedLocale>
+          testID="sign-in-language"
+          accessibilityLabel={t('profile.language')}
+          value={locale}
+          onChange={setLocale}
+          options={[
+            { value: 'de', label: 'DE' },
+            { value: 'en', label: 'EN' },
+          ]}
+        />
+      }
       footer={
         <>
           <Button

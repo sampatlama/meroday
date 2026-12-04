@@ -122,6 +122,14 @@ export function nextStatusChange(
   return Number.isFinite(next) ? new Date(next) : null;
 }
 
+/** Elapsed share of a shift at `now`, from 0 (not started) to 1 (finished). */
+export function shiftProgress(shift: Pick<TeamShift, 'startsAt' | 'endsAt'>, now: Date): number {
+  const start = Date.parse(shift.startsAt);
+  const span = Date.parse(shift.endsAt) - start;
+  if (!(span > 0)) return 1;
+  return Math.min(1, Math.max(0, (now.getTime() - start) / span));
+}
+
 /** Whole local days from `now` to `instant` in the business timezone (0 = today, 1 = tomorrow). */
 export function dayDistance(instant: Date, now: Date, timeZone: string): number {
   const a = toDateKey(now, timeZone);
