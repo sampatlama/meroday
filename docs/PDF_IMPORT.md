@@ -12,7 +12,7 @@ database re-validates every edit, and the confirmation re-checks everything agai
 ```
 App (manager)                         Supabase
 ─────────────────────────────────────────────────────────────────────────────────────────
-1. pick location, choose PDF
+1. pick location, choose PDFs (several are processed one after another)
 2. client checks (size, %PDF- signature)
 3. upload ─────────────────────────▶  Storage: roster-imports/<business>/<location>/<id>.pdf
 4. insert pdf_imports (RLS) ───────▶  status = uploaded, retain_until = now + retention
@@ -172,8 +172,9 @@ See [DATABASE.md](DATABASE.md#pdf_import_rows). Summary:
 
 One `SECURITY DEFINER` function, one transaction, row-locked import:
 
-1. Caller must manage the import's location; the import must be `needs_review`.
-2. No `pending` rows, no approved rows with errors, at least one approved row.
+1. Caller must manage the import's location; the import must be `needs_review` or `completed`.
+2. No approved rows with errors, at least one approved row. The first confirmation also allows
+   no `pending` rows; a completed import may keep some undecided.
 3. For each approved row: find or create the **draft** schedule of that week. If the week is
    already published, the whole confirmation fails – imports never change published schedules.
 4. Times are converted from the location's timezone (Europe/Vienna) to UTC; overnight rows end
@@ -183,15 +184,28 @@ One `SECURITY DEFINER` function, one transaction, row-locked import:
 6. Overlaps with other shifts of the employee abort the whole confirmation (`23P01`).
 7. Breaks become unpaid `shift_breaks` (at the printed time, or centered when only minutes are
    known).
-8. The import becomes `completed`; a second confirmation fails.
+8. The import becomes `completed`. Confirming again imports only rows approved since; without
+   any, it fails.
 
 Any error rolls back everything: no partial imports.
 
+## Changing a completed import
+
+- Skipped rows can be restored, edited, approved and confirmed again. Published weeks still
+  refuse new imported shifts.
+- A shift created by a row can be edited in the schedule's shift editor from the review screen.
+- `unschedule_pdf_import_row` removes that shift (draft: deleted, published: cancelled) and
+  returns the row as skipped. Rows without a shift of their own (it already existed or was
+  deleted) are only returned; no other shift is touched.
+- The PDF can be deleted on its own: the app removes the object through Storage, then
+  `mark_pdf_import_file_deleted` records it. The import, rows and shifts stay.
+
 ## Duplicate imports
 
-- The server computes SHA-256 of the file. A second upload of the same file at the same location
-  (while the first is processing, in review or completed) fails with `duplicate_file` and points
-  to the existing import. A partial unique index enforces this in the database too.
+- The server computes SHA-256 of the file. Any number of different files can be imported per
+  location, but the same file has one import: a second upload is discarded (`duplicate_file`
+  with `existingImportId`) and the app opens the existing import. If that import's PDF had been
+  deleted, the new upload becomes its file. A partial unique index enforces this.
 - Different files with the same shifts are handled by the duplicate-shift check above.
 
 ## Security

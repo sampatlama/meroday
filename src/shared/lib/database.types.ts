@@ -1339,6 +1339,7 @@ export type Database = {
       };
       get_team_status: { Args: { p_business_id: string }; Returns: Json };
       list_orphaned_avatars: { Args: { p_limit?: number }; Returns: string[] };
+      mark_pdf_import_file_deleted: { Args: { p_import_id: string }; Returns: undefined };
       pending_push_receipts: {
         Args: { p_limit?: number };
         Returns: {
@@ -1398,6 +1399,7 @@ export type Database = {
         Returns: string;
       };
       unregister_push_device: { Args: { p_installation_id: string }; Returns: undefined };
+      unschedule_pdf_import_row: { Args: { p_row_id: string }; Returns: string };
       update_my_display_name: { Args: { p_full_name: string }; Returns: undefined };
     };
     Enums: {

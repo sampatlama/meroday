@@ -27,17 +27,21 @@ import { formatDayMonth } from '@/shared/utils/datetime';
 
 import { STATUS_TONE } from './PdfImportScreen';
 import {
+  ImportProcessingError,
   confirmImport,
   deleteImport,
+  deleteOriginalPdf,
   fetchImport,
   fetchImportRows,
   originalPdfUrl,
   processImport,
+  unscheduleImportRow,
   updateImportRows,
   type ConfirmResult,
   type ImportDocument,
   type ImportRowRecord,
 } from '../api/importApi';
+import { ImportShiftEditor } from '../components/ImportShiftEditor';
 import { RowCard } from '../components/RowCard';
 import { RowEditorSheet } from '../components/RowEditorSheet';
 import { bulkApprovable, summarize } from '../domain/review';
@@ -46,7 +50,7 @@ import { bulkApprovable, summarize } from '../domain/review';
 export function PdfImportReviewScreen() {
   const { t, locale } = useTranslation();
   const queryClient = useQueryClient();
-  const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const { id = '', existing } = useLocalSearchParams<{ id: string; existing?: string }>();
   const membership = useActiveMembership();
   const businessId = membership?.businessId ?? '';
   const importKey = ['pdfImport', id] as const;
@@ -71,6 +75,8 @@ export function PdfImportReviewScreen() {
   const [editing, setEditing] = useState<ImportRowRecord | null>(null);
   const [result, setResult] = useState<ConfirmResult | null>(null);
   const [armedDelete, setArmedDelete] = useState(false);
+  const [armedFileDelete, setArmedFileDelete] = useState(false);
+  const [editingShiftId, setEditingShiftId] = useState<string | null>(null);
 
   const refresh = () =>
     Promise.all([
@@ -83,20 +89,44 @@ export function PdfImportReviewScreen() {
       updateImportRows(requireSupabase(), input.ids, { reviewStatus: input.status }),
     onSuccess: refresh,
   });
+  const refreshAll = () =>
+    Promise.all([
+      refresh(),
+      queryClient.invalidateQueries({ queryKey: queryKeys.allShifts }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.allSchedules }),
+    ]);
+  const unschedule = useMutation({
+    mutationFn: (rowId: string) => unscheduleImportRow(requireSupabase(), rowId),
+    onMutate: () => setResult(null),
+    onSettled: refreshAll,
+  });
+  const removeFile = useMutation({
+    mutationFn: () => deleteOriginalPdf(requireSupabase(), item.data!),
+    onSettled: async () => {
+      setArmedFileDelete(false);
+      await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ['pdfImports'] })]);
+    },
+  });
   const confirm = useMutation({
     mutationFn: () => confirmImport(requireSupabase(), id),
     onSuccess: async (r) => {
       setResult(r);
-      await Promise.all([
-        refresh(),
-        queryClient.invalidateQueries({ queryKey: queryKeys.allShifts }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.allSchedules }),
-      ]);
+      await refreshAll();
     },
   });
   const retry = useMutation({
     mutationFn: () => processImport(requireSupabase(), id),
-    onSettled: refresh,
+    onSuccess: refresh,
+    onError: (error) => {
+      // The same file already has an import: this one was discarded, open the other.
+      if (error instanceof ImportProcessingError && error.existingImportId) {
+        void queryClient.invalidateQueries({ queryKey: ['pdfImports'] });
+        router.replace({
+          pathname: '/pdf-import/[id]',
+          params: { id: error.existingImportId, existing: '1' },
+        });
+      } else void refresh();
+    },
   });
   const remove = useMutation({
     mutationFn: () => deleteImport(requireSupabase(), item.data!),
@@ -129,12 +159,21 @@ export function PdfImportReviewScreen() {
 
   const imp = item.data;
   const list = rows.data;
-  const summary = summarize(list);
-  const readOnly = imp.status !== 'needs_review';
+  const completed = imp.status === 'completed';
+  const summary = summarize(list, completed);
+  // Completed imports stay open for restoring, editing and adding rows later.
+  const reviewable = imp.status === 'needs_review' || completed;
+  const overlapRow = list.find(
+    (r) => r.rowIndex === overlapRowIndex(confirm.error as { message?: string } | null),
+  );
   const approvable = bulkApprovable(list);
 
   return (
     <Screen edges={['bottom']} testID="screen-pdf-review">
+      {existing ? (
+        <Notice tone="info" message={t('pdfImport.openedExisting')} testID="import-existing" />
+      ) : null}
+
       <Card>
         <View style={styles.headerRow}>
           <AppText variant="subheading" style={styles.flex}>
@@ -174,6 +213,20 @@ export function PdfImportReviewScreen() {
             testID="view-original"
           />
         )}
+        {!imp.fileDeleted && reviewable ? (
+          <Button
+            label={armedFileDelete ? t('pdfImport.deleteFileConfirm') : t('pdfImport.deleteFile')}
+            icon="trash-outline"
+            variant={armedFileDelete ? 'danger' : 'ghost'}
+            size="sm"
+            loading={removeFile.isPending}
+            onPress={() => (armedFileDelete ? removeFile.mutate() : setArmedFileDelete(true))}
+            testID="delete-file"
+          />
+        ) : null}
+        {removeFile.isError ? (
+          <Notice tone="danger" message={t(errorKey(removeFile.error))} />
+        ) : null}
       </Card>
 
       {imp.status === 'failed' || imp.status === 'uploaded' ? (
@@ -228,7 +281,7 @@ export function PdfImportReviewScreen() {
         </Card>
       ) : null}
 
-      {imp.status === 'needs_review' ? (
+      {reviewable ? (
         <View style={styles.counts}>
           <Badge
             label={`${t('pdfImport.pending')}: ${summary.pending}`}
@@ -236,6 +289,23 @@ export function PdfImportReviewScreen() {
           />
           <Badge label={`${t('pdfImport.approved')}: ${summary.approved}`} tone="success" />
           <Badge label={`${t('pdfImport.rejected')}: ${summary.rejected}`} />
+          {completed ? <Badge label={`${t('pdfImport.imported')}: ${summary.imported}`} /> : null}
+          {summary.rejected > 0 ? (
+            <Button
+              testID="restore-all-skipped"
+              label={t('pdfImport.restoreAll', { count: summary.rejected })}
+              icon="arrow-undo-outline"
+              variant="ghost"
+              size="sm"
+              loading={decide.isPending}
+              onPress={() =>
+                decide.mutate({
+                  ids: list.filter((r) => r.reviewStatus === 'rejected').map((r) => r.id),
+                  status: 'pending',
+                })
+              }
+            />
+          ) : null}
           {approvable.length > 0 ? (
             <Button
               testID="approve-all-valid"
@@ -253,6 +323,7 @@ export function PdfImportReviewScreen() {
       ) : null}
 
       {decide.isError ? <Notice tone="danger" message={t(errorKey(decide.error))} /> : null}
+      {unschedule.isError ? <Notice tone="danger" message={t(errorKey(unschedule.error))} /> : null}
 
       <Section title={t('pdfImport.reviewTitle')}>
         {list.map((row) => (
@@ -260,20 +331,38 @@ export function PdfImportReviewScreen() {
             key={row.id}
             row={row}
             memberName={(mid) => (mid ? nameById.get(mid) : undefined)}
-            readOnly={readOnly}
-            busy={decide.isPending}
+            readOnly={!reviewable}
+            busy={decide.isPending || unschedule.isPending || confirm.isPending}
             onEdit={() => setEditing(row)}
+            onEditShift={() => setEditingShiftId(row.createdShiftId)}
+            onUnschedule={() => unschedule.mutate(row.id)}
             onDecide={(status) => decide.mutate({ ids: [row.id], status })}
           />
         ))}
       </Section>
 
-      {imp.status === 'needs_review' ? (
+      {imp.status === 'needs_review' || (completed && summary.approved > 0) ? (
         <Card testID="confirm-card">
           {confirm.isError ? (
-            <Notice tone="danger" message={t(errorKey(confirm.error))} testID="confirm-error" />
+            <Notice
+              tone="danger"
+              message={
+                overlapRow
+                  ? t('pdfImport.rowOverlap', {
+                      name:
+                        nameById.get(overlapRow.matchedMembershipId ?? '') ??
+                        overlapRow.extractedName ??
+                        '—',
+                      date: overlapRow.shiftDate
+                        ? formatDayMonth(overlapRow.shiftDate, locale)
+                        : '—',
+                    })
+                  : t(errorKey(confirm.error))
+              }
+              testID="confirm-error"
+            />
           ) : null}
-          {summary.pending > 0 ? (
+          {!completed && summary.pending > 0 ? (
             <AppText tone="secondary">
               {t('pdfImport.confirmHintPending', { count: summary.pending })}
             </AppText>
@@ -286,7 +375,7 @@ export function PdfImportReviewScreen() {
           ) : null}
           <Button
             testID="confirm-import"
-            label={t('pdfImport.confirm')}
+            label={completed ? t('pdfImport.confirmMore') : t('pdfImport.confirm')}
             icon="calendar-outline"
             fullWidth
             style={styles.confirm}
@@ -297,16 +386,18 @@ export function PdfImportReviewScreen() {
           {remove.isError ? (
             <Notice tone="danger" message={t(errorKey(remove.error))} testID="delete-error" />
           ) : null}
-          <Button
-            testID="delete-import"
-            label={armedDelete ? t('pdfImport.deleteConfirm') : t('pdfImport.delete')}
-            icon="trash-outline"
-            variant={armedDelete ? 'danger' : 'ghost'}
-            fullWidth
-            disabled={confirm.isPending}
-            loading={remove.isPending}
-            onPress={() => (armedDelete ? remove.mutate() : setArmedDelete(true))}
-          />
+          {completed ? null : (
+            <Button
+              testID="delete-import"
+              label={armedDelete ? t('pdfImport.deleteConfirm') : t('pdfImport.delete')}
+              icon="trash-outline"
+              variant={armedDelete ? 'danger' : 'ghost'}
+              fullWidth
+              disabled={confirm.isPending}
+              loading={remove.isPending}
+              onPress={() => (armedDelete ? remove.mutate() : setArmedDelete(true))}
+            />
+          )}
         </Card>
       ) : null}
 
@@ -317,8 +408,23 @@ export function PdfImportReviewScreen() {
         invalidateKey={rowsKey}
         scope={{ businessId: imp.businessId, locationId: imp.locationId }}
       />
+      {editingShiftId ? (
+        <ImportShiftEditor
+          shiftId={editingShiftId}
+          onClose={() => {
+            setEditingShiftId(null);
+            void refreshAll();
+          }}
+        />
+      ) : null}
     </Screen>
   );
+}
+
+/** Row index named by confirm_pdf_import's overlap error ("row 3: overlaps …"). */
+function overlapRowIndex(error: { message?: string } | null): number | null {
+  const match = /^row (\d+): overlaps/.exec(error?.message ?? '');
+  return match ? Number(match[1]) - 1 : null;
 }
 
 /** Facts from the PDF that are not shifts: opening hours, notes, skipped pages. */

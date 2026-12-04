@@ -49,7 +49,7 @@ with x as (
 select tests.put('row_ov', tests.add_row('pdf_a1_overlap', 0, 'm_employee_a1', '2026-12-01', '12:00', '18:00'));
 update public.pdf_import_rows set review_status = 'approved' where import_id = tests.id('pdf_a1_overlap');
 
-select plan(31);
+select plan(43);
 
 -- ---------------------------------------------------------------------------
 -- Retention and duplicates
@@ -208,6 +208,71 @@ select throws_ok(
 select is_empty(
   format($$delete from public.pdf_imports where id = %L returning id$$, tests.id('pdf_a1')),
   'completed imports (and their original PDF link) cannot be deleted'
+);
+
+-- ---------------------------------------------------------------------------
+-- Changing a completed import
+-- ---------------------------------------------------------------------------
+select lives_ok(
+  format($$update public.pdf_import_rows set review_status = 'approved',
+           matched_membership_id = %L where id = %L$$, tests.id('m_employee_a1b'), tests.id('row2')),
+  'a skipped row can be restored and edited after completion'
+);
+select is(
+  public.confirm_pdf_import(tests.id('pdf_a1')) ->> 'created', '1',
+  'confirming again imports only the restored row'
+);
+select tests.login_as('employee_a1');
+select throws_ok(
+  format($$select public.unschedule_pdf_import_row(%L)$$, tests.id('row0')),
+  '42501', null, 'employees cannot remove imported shifts'
+);
+select tests.login_as('owner_b');
+select throws_ok(
+  format($$select public.unschedule_pdf_import_row(%L)$$, tests.id('row0')),
+  '42501', null, 'other businesses cannot remove imported shifts'
+);
+select tests.login_as('manager_a1');
+select is(
+  public.unschedule_pdf_import_row(tests.id('row0')), 'deleted',
+  'removing an imported draft shift deletes it'
+);
+select results_eq(
+  format($$select review_status::text, created_shift_id from public.pdf_import_rows where id = %L$$,
+    tests.id('row0')),
+  $$values ('rejected', null::uuid)$$,
+  'the row returns as skipped'
+);
+select is(
+  public.unschedule_pdf_import_row(tests.id('row3')), 'none',
+  'restoring a duplicate row leaves the existing shift alone'
+);
+select is(
+  (select count(*)::int from public.shifts where membership_id = tests.id('m_employee_a1')
+   and starts_at = '2026-12-01 07:00Z'),
+  1, 'the pre-existing shift is intact'
+);
+select throws_ok(
+  format($$select public.unschedule_pdf_import_row(%L)$$, tests.id('row0')),
+  '23514', null, 'only imported rows can be removed'
+);
+select throws_ok(
+  format($$select public.mark_pdf_import_file_deleted(%L)$$, tests.id('pdf_a1')),
+  '23514', 'the file still exists', 'a deletion is not recorded while the file exists'
+);
+select tests.login_as('owner_b');
+select throws_ok(
+  format($$select public.mark_pdf_import_file_deleted(%L)$$, tests.id('pdf_a1')),
+  '42501', null, 'other businesses cannot mark the file deleted'
+);
+select tests.login_as('manager_a1');
+-- This import's fixture has no storage object left once the path points elsewhere.
+select tests.logout();
+update public.pdf_imports set storage_path = storage_path || '.gone' where id = tests.id('pdf_a1');
+select tests.login_as('manager_a1');
+select lives_ok(
+  format($$select public.mark_pdf_import_file_deleted(%L)$$, tests.id('pdf_a1')),
+  'the manager records the deleted file; the import and shifts stay'
 );
 
 -- ---------------------------------------------------------------------------

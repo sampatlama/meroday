@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { localDay, localTimeText } from '@/features/scheduling/domain/shiftTimes';
 import { AppText, Badge, Button, Card } from '@/shared/components';
 import { useTranslation, type TranslationKey, type TranslationParams } from '@/shared/i18n';
 import { colors, spacing } from '@/shared/theme';
@@ -41,11 +43,29 @@ export interface RowCardProps {
   busy: boolean;
   onEdit: () => void;
   onDecide: (status: 'approved' | 'rejected' | 'pending') => void;
+  /** Imported rows: edit the shift the row created. */
+  onEditShift: () => void;
+  /** Imported rows: remove that shift (if any) and return the row as skipped. */
+  onUnschedule: () => void;
 }
 
 /** One extracted shift: who, when, break, confidence, problems and the review decision. */
-export function RowCard({ row, memberName, readOnly, busy, onEdit, onDecide }: RowCardProps) {
+export function RowCard({
+  row,
+  memberName,
+  readOnly,
+  busy,
+  onEdit,
+  onDecide,
+  onEditShift,
+  onUnschedule,
+}: RowCardProps) {
   const { t, locale } = useTranslation();
+  // Two taps to remove a shift: the first arms the button.
+  const [armed, setArmed] = useState(false);
+  const imported = row.reviewStatus === 'imported';
+  const { shift } = row;
+  const cancelled = shift?.status === 'cancelled';
   const issues = currentIssues(row);
   const errors = issues.filter((i) => i.severity === 'error');
   const name = memberName(row.matchedMembershipId);
@@ -147,7 +167,62 @@ export function RowCard({ row, memberName, readOnly, busy, onEdit, onDecide }: R
         </View>
       ) : null}
 
-      {!readOnly ? (
+      {imported ? (
+        <AppText variant="caption" tone="secondary" testID={`row-shift-${row.rowIndex}`}>
+          {!shift
+            ? t('pdfImport.shiftNone')
+            : cancelled
+              ? t('pdfImport.shiftCancelled')
+              : t('pdfImport.shiftNow', {
+                  name: memberName(shift.membershipId) ?? t('schedule.openShifts'),
+                  date: formatLongDate(localDay(shift.startsAt), locale),
+                  start: localTimeText(shift.startsAt),
+                  end: localTimeText(shift.endsAt),
+                })}
+        </AppText>
+      ) : null}
+
+      {!readOnly && imported ? (
+        <View style={styles.actions}>
+          {shift && !cancelled ? (
+            <Button
+              label={t('pdfImport.editShift')}
+              icon="create-outline"
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onPress={onEditShift}
+              testID={`edit-shift-${row.rowIndex}`}
+            />
+          ) : null}
+          {shift && !cancelled ? (
+            <Button
+              label={armed ? t('pdfImport.removeShiftConfirm') : t('pdfImport.removeShift')}
+              icon="trash-outline"
+              variant={armed ? 'danger' : 'ghost'}
+              size="sm"
+              disabled={busy}
+              onPress={() => {
+                if (armed) onUnschedule();
+                setArmed(!armed);
+              }}
+              testID={`remove-shift-${row.rowIndex}`}
+            />
+          ) : (
+            <Button
+              label={t('pdfImport.restore')}
+              icon="arrow-undo-outline"
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onPress={onUnschedule}
+              testID={`restore-row-${row.rowIndex}`}
+            />
+          )}
+        </View>
+      ) : null}
+
+      {!readOnly && !imported ? (
         <View style={styles.actions}>
           <Button
             label={t('pdfImport.edit')}
@@ -178,11 +253,13 @@ export function RowCard({ row, memberName, readOnly, busy, onEdit, onDecide }: R
             />
           ) : (
             <Button
-              label={t('pdfImport.pending')}
-              variant="ghost"
+              label={t('pdfImport.restore')}
+              icon="arrow-undo-outline"
+              variant="secondary"
               size="sm"
               disabled={busy}
               onPress={() => onDecide('pending')}
+              testID={`restore-row-${row.rowIndex}`}
             />
           )}
         </View>

@@ -124,7 +124,11 @@ export async function uploadRoster(
 }
 
 export class ImportProcessingError extends Error {
-  constructor(public readonly code: string) {
+  constructor(
+    public readonly code: string,
+    /** For `duplicate_file`: the import that already holds this file. */
+    public readonly existingImportId: string | null = null,
+  ) {
     super(code);
     this.name = 'ImportProcessingError';
   }
@@ -135,8 +139,11 @@ export async function processImport(client: AppSupabaseClient, importId: string)
   const { error } = await client.functions.invoke('process-pdf-import', { body: { importId } });
   if (!error) return;
   if (error instanceof FunctionsHttpError) {
-    const body = (await error.context.json().catch(() => ({}))) as { error?: string };
-    throw new ImportProcessingError(body.error ?? 'processing_error');
+    const body = (await error.context.json().catch(() => ({}))) as {
+      error?: string;
+      existingImportId?: string;
+    };
+    throw new ImportProcessingError(body.error ?? 'processing_error', body.existingImportId);
   }
   throw error;
 }
@@ -150,7 +157,7 @@ export async function fetchImports(
     .select(IMPORT_COLUMNS)
     .eq('location_id', locationId)
     .order('created_at', { ascending: false })
-    .limit(20);
+    .limit(100);
   if (error) throw error;
   return ((data ?? []) as unknown as ImportRow[]).map(mapImport);
 }
@@ -170,7 +177,16 @@ export interface ImportRowRecord extends ReviewRow {
   sourceText: string | null;
   candidates: { membershipId: string; name: string; score: number }[];
   createdShiftId: string | null;
+  /** The shift this row created, as it is now (it may have been edited or cancelled since). */
+  shift: LinkedShift | null;
   metadata: Record<string, unknown>;
+}
+
+export interface LinkedShift {
+  membershipId: string | null;
+  startsAt: string;
+  endsAt: string;
+  status: string;
 }
 
 type RowRecord = {
@@ -190,6 +206,12 @@ type RowRecord = {
   review_status: RowStatus;
   validation_errors: RowIssue[];
   created_shift_id: string | null;
+  shift: {
+    membership_id: string | null;
+    starts_at: string;
+    ends_at: string;
+    status: string;
+  } | null;
   metadata: Record<string, unknown> | null;
 };
 
@@ -200,7 +222,7 @@ export async function fetchImportRows(
   const { data, error } = await client
     .from('pdf_import_rows')
     .select(
-      'id, row_index, page, source_text, extracted_name, matched_membership_id, match_candidates, shift_date, start_time, end_time, break_minutes, break_start, confidence, review_status, validation_errors, created_shift_id, metadata',
+      'id, row_index, page, source_text, extracted_name, matched_membership_id, match_candidates, shift_date, start_time, end_time, break_minutes, break_start, confidence, review_status, validation_errors, created_shift_id, metadata, shift:shifts(membership_id, starts_at, ends_at, status)',
     )
     .eq('import_id', importId)
     .order('row_index');
@@ -227,6 +249,14 @@ export async function fetchImportRows(
     reviewStatus: r.review_status,
     issues: r.validation_errors ?? [],
     createdShiftId: r.created_shift_id,
+    shift: r.shift
+      ? {
+          membershipId: r.shift.membership_id,
+          startsAt: r.shift.starts_at,
+          endsAt: r.shift.ends_at,
+          status: r.shift.status,
+        }
+      : null,
     metadata: r.metadata ?? {},
   }));
 }
@@ -290,6 +320,23 @@ export async function confirmImport(
   };
 }
 
+/**
+ * Takes an imported row out of the schedule (draft shift deleted, published shift
+ * cancelled) and returns it as skipped, so it can be restored, edited and scheduled again.
+ */
+export async function unscheduleImportRow(client: AppSupabaseClient, rowId: string): Promise<void> {
+  const { error } = await client.rpc('unschedule_pdf_import_row', { p_row_id: rowId });
+  if (error) throw error;
+}
+
+/** Deletes only the uploaded PDF. The import, its rows and all shifts stay. */
+export async function deleteOriginalPdf(client: AppSupabaseClient, item: PdfImport): Promise<void> {
+  const removed = await client.storage.from(BUCKET).remove([item.storagePath]);
+  if (removed.error) throw removed.error;
+  const { error } = await client.rpc('mark_pdf_import_file_deleted', { p_import_id: item.id });
+  if (error) throw error;
+}
+
 /** Short-lived link to the original PDF (private bucket). */
 export async function originalPdfUrl(client: AppSupabaseClient, path: string): Promise<string> {
   const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, 300);
@@ -297,7 +344,7 @@ export async function originalPdfUrl(client: AppSupabaseClient, path: string): P
   return data.signedUrl;
 }
 
-/** Removes an unfinished import and its file (completed imports are kept). */
+/** Removes an unfinished import and its file (completed import records are kept). */
 export async function deleteImport(client: AppSupabaseClient, item: PdfImport): Promise<void> {
   const { error } = await client.from('pdf_imports').delete().eq('id', item.id);
   if (error) throw error;

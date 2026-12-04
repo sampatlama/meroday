@@ -13,9 +13,13 @@ import { acceptInvitation, createInvitation } from '@/features/invitations/api/i
 import {
   ImportProcessingError,
   confirmImport,
+  deleteOriginalPdf,
   fetchImport,
   fetchImportRows,
+  fetchImports,
   ignoreRosterLabel,
+  originalPdfUrl,
+  unscheduleImportRow,
   processImport,
   updateImportRows,
   uploadRoster,
@@ -116,15 +120,18 @@ describe('PDF roster import', () => {
     expect(await processError(processImport(outsider, importId))).toBe('not_found');
   });
 
-  it('detects the same file uploaded again', async () => {
+  it('detects the same file uploaded again and points to the existing import', async () => {
     const again = await uploadRoster(owner, {
       businessId,
       locationId,
       fileName: 'copy.pdf',
       bytes: fixture('01-text-grid.pdf'),
     });
-    expect(await processError(processImport(owner, again))).toBe('duplicate_file');
-    expect((await fetchImport(owner, again)).status).toBe('failed');
+    await expect(processImport(owner, again)).rejects.toMatchObject({
+      code: 'duplicate_file',
+      existingImportId: importId,
+    });
+    expect((await fetchImports(owner, locationId)).map((i) => i.id)).toEqual([importId]);
   });
 
   it('does not confirm before every row is decided, then creates draft shifts only', async () => {
@@ -173,6 +180,38 @@ describe('PDF roster import', () => {
 
     await expectErrorKey(confirmImport(owner, importId), 'errors.importAlreadyConfirmed');
     expect((await fetchImport(owner, importId)).status).toBe('completed');
+  });
+
+  it('removes, restores and reschedules shifts, and deletes only the PDF', async () => {
+    const shiftCount = async () =>
+      (await fetchShiftsInRange(owner, businessId, '2026-11-29T00:00:00Z', '2026-12-08T00:00:00Z'))
+        .length;
+    const [first] = await fetchImportRows(owner, importId);
+    expect(first!.shift).toMatchObject({ status: 'scheduled' });
+
+    await unscheduleImportRow(owner, first!.id);
+    expect(await shiftCount()).toBe(7);
+    await updateImportRows(owner, [first!.id], { reviewStatus: 'approved' });
+    expect(await confirmImport(owner, importId)).toMatchObject({ created: 1, duplicates: 0 });
+    expect(await shiftCount()).toBe(8);
+
+    await expect(unscheduleImportRow(outsider, first!.id)).rejects.toBeTruthy();
+    await deleteOriginalPdf(owner, await fetchImport(owner, importId));
+    expect((await fetchImport(owner, importId)).fileDeleted).toBe(true);
+    expect(await shiftCount()).toBe(8);
+
+    // Uploading the same file again restores the PDF of that import; no second import.
+    const again = await uploadRoster(owner, {
+      businessId,
+      locationId,
+      fileName: '01-text-grid.pdf',
+      bytes: fixture('01-text-grid.pdf'),
+    });
+    expect(await processError(processImport(owner, again))).toBe('duplicate_file');
+    const restored = await fetchImport(owner, importId);
+    expect(restored.fileDeleted).toBe(false);
+    expect(await originalPdfUrl(owner, restored.storagePath)).toContain('token=');
+    expect(await shiftCount()).toBe(8);
   });
 
   it('reports scanned PDFs as needing OCR when no OCR provider is configured', async () => {

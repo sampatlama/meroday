@@ -6,7 +6,7 @@
  * 1. Authorises the caller by reading the import through RLS with THEIR session
  *    (only owners/managers of the import's location can see it).
  * 2. Downloads the PDF from the private bucket with the service role (server-only key),
- *    validates it, hashes it and rejects duplicate files for the location.
+ *    validates it, hashes it; a file already imported at the location is not imported again.
  * 3. Extracts text (unpdf); falls back to OCR only when the text layer is insufficient.
  * 4. Parses rows, matches names against active members, stores rows for review.
  *
@@ -40,6 +40,46 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function viennaToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date());
+}
+
+/**
+ * The same file already has an import at this location, so a second one (and with it a
+ * second set of shifts) is never created. The redundant upload is removed and the caller
+ * is sent to the existing import. If the original PDF had been deleted, this upload
+ * becomes its file again.
+ */
+async function reuseOriginal(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  importId: string,
+  uploadedPath: string,
+  original: { id: string; status: string; file_deleted_at: string | null },
+) {
+  const { data: upload, error } = await admin
+    .from('pdf_imports')
+    .delete()
+    .eq('id', importId)
+    .select('retain_until, file_size_bytes')
+    .single();
+  if (error) throw error;
+  let keep = false;
+  if (original.file_deleted_at && original.status !== 'processing') {
+    const { data: restored, error: restoreError } = await admin
+      .from('pdf_imports')
+      .update({
+        storage_path: uploadedPath,
+        file_size_bytes: upload.file_size_bytes,
+        retain_until: upload.retain_until,
+        file_deleted_at: null,
+      })
+      .eq('id', original.id)
+      .not('file_deleted_at', 'is', null)
+      .select('id');
+    if (restoreError) console.error('could not restore the original file', restoreError);
+    keep = (restored?.length ?? 0) > 0;
+  }
+  if (!keep) await admin.storage.from(BUCKET).remove([uploadedPath]);
+  return json({ error: 'duplicate_file', existingImportId: original.id }, 422);
 }
 
 Deno.serve(async (req) => {
@@ -112,29 +152,30 @@ Deno.serve(async (req) => {
     const bytes = new Uint8Array(await blob.arrayBuffer());
 
     const hash = await sha256Hex(bytes);
-    const { data: duplicate } = await admin
-      .from('pdf_imports')
-      .select('id, created_at, status')
-      .eq('location_id', visible.location_id)
-      .eq('file_sha256', hash)
-      .in('status', ['processing', 'needs_review', 'completed'])
-      .neq('id', importId)
-      .limit(1)
-      .maybeSingle();
-    await admin
-      .from('pdf_imports')
-      .update({ file_sha256: duplicate ? null : hash })
-      .eq('id', importId);
-    if (duplicate) {
-      return await fail(
-        'duplicate_file',
-        'This file has already been imported for this location.',
-        {
-          existingImportId: duplicate.id,
-          existingCreatedAt: duplicate.created_at,
-        },
-      );
+    const findOriginal = async () => {
+      const { data, error } = await admin
+        .from('pdf_imports')
+        .select('id, status, storage_path, file_deleted_at')
+        .eq('location_id', visible.location_id)
+        .eq('file_sha256', hash)
+        .in('status', ['processing', 'needs_review', 'completed'])
+        .neq('id', importId)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    };
+    let original = await findOriginal();
+    if (!original) {
+      const { error: hashError } = await admin
+        .from('pdf_imports')
+        .update({ file_sha256: hash })
+        .eq('id', importId);
+      // Unique per location: another request claimed the same file in the meantime.
+      if (hashError?.code === '23505') original = await findOriginal();
+      if (hashError && !original) throw hashError;
     }
+    if (original) return await reuseOriginal(admin, importId, visible.storage_path, original);
 
     const { data: memberRows, error: membersError } = await admin
       .from('memberships')

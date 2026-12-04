@@ -30,7 +30,9 @@ import { requireSupabase } from '@/shared/lib/supabase';
 import { spacing } from '@/shared/theme';
 
 import {
+  ImportProcessingError,
   deleteImport,
+  deleteOriginalPdf,
   fetchImports,
   processImport,
   uploadRoster,
@@ -40,6 +42,7 @@ import {
 import { checkPdfFile } from '../domain/file';
 
 type Phase = 'idle' | 'checking' | 'uploading' | 'processing';
+type Problem = { file: string | null; key: TranslationKey };
 
 export const STATUS_TONE: Record<ImportStatus, BadgeTone> = {
   uploaded: 'neutral',
@@ -81,64 +84,100 @@ export function PdfImportScreen() {
   });
 
   const [phase, setPhase] = useState<Phase>('idle');
-  const [problem, setProblem] = useState<TranslationKey | null>(null);
-  // Two taps to delete: the first arms the row, the second deletes the unfinished import.
+  const [progress, setProgress] = useState<string | null>(null);
+  const [problems, setProblems] = useState<Problem[]>([]);
+  // Two taps to delete: the first arms the row, the second deletes.
   const [armedId, setArmedId] = useState<string | null>(null);
   const remove = useMutation({
-    mutationFn: (item: PdfImport) => deleteImport(requireSupabase(), item),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pdfImports', locationId] }),
-    onError: (error) => setProblem(errorKey(error)),
-    onSettled: () => setArmedId(null),
+    // A completed import keeps its record and shifts; only its PDF can go.
+    mutationFn: (item: PdfImport) =>
+      item.status === 'completed'
+        ? deleteOriginalPdf(requireSupabase(), item)
+        : deleteImport(requireSupabase(), item),
+    onMutate: () => setProblems([]),
+    onError: (error) => setProblems([{ file: null, key: errorKey(error) }]),
+    onSettled: async () => {
+      setArmedId(null);
+      await queryClient.invalidateQueries({ queryKey: ['pdfImports', locationId] });
+    },
   });
+
+  /** Checks, uploads and processes one file. Returns the import to open. */
+  const importFile = async (asset: DocumentPicker.DocumentPickerAsset, target: string) => {
+    setPhase('checking');
+    const bytes = new Uint8Array(await (await fetch(asset.uri)).arrayBuffer());
+    const fileProblem = checkPdfFile({
+      name: asset.name,
+      size: asset.size ?? bytes.byteLength,
+      mimeType: asset.mimeType,
+      head: bytes.subarray(0, 8),
+    });
+    if (fileProblem) {
+      throw { code: fileProblem === 'tooLarge' ? 'too_large' : 'not_pdf' };
+    }
+
+    setPhase('uploading');
+    const client = requireSupabase();
+    const importId = await uploadRoster(client, {
+      businessId,
+      locationId: target,
+      fileName: asset.name,
+      bytes,
+    });
+
+    setPhase('processing');
+    try {
+      await processImport(client, importId);
+    } catch (error) {
+      if (error instanceof ImportProcessingError && error.existingImportId) {
+        return { id: error.existingImportId, existing: true };
+      }
+      throw error;
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: ['pdfImports', locationId] });
+    }
+    return { id: importId, existing: false };
+  };
 
   const start = useMutation({
     mutationFn: async () => {
-      setProblem(null);
+      setProblems([]);
       const picked = await DocumentPicker.getDocumentAsync({
         type: 'application/pdf',
         copyToCacheDirectory: true,
-        multiple: false,
+        multiple: true,
       });
-      if (picked.canceled || !picked.assets[0]) return null;
-      const asset = picked.assets[0];
-
-      setPhase('checking');
-      const bytes = new Uint8Array(await (await fetch(asset.uri)).arrayBuffer());
-      const fileProblem = checkPdfFile({
-        name: asset.name,
-        size: asset.size ?? bytes.byteLength,
-        mimeType: asset.mimeType,
-        head: bytes.subarray(0, 8),
-      });
-      if (fileProblem) {
-        setProblem(fileProblem === 'tooLarge' ? 'errors.importTooLarge' : 'errors.importNotPdf');
-        return null;
+      if (picked.canceled) return null;
+      const failed: Problem[] = [];
+      let last: { id: string; existing: boolean } | null = null;
+      // One after another; a file that fails does not stop the others.
+      for (const [index, asset] of picked.assets.entries()) {
+        setProgress(picked.assets.length > 1 ? `${index + 1}/${picked.assets.length}` : null);
+        try {
+          last = await importFile(asset, locationId!);
+          if (last.existing && picked.assets.length > 1) {
+            failed.push({ file: asset.name, key: 'errors.importDuplicate' });
+          }
+        } catch (error) {
+          failed.push({ file: asset.name, key: errorKey(error) });
+        }
       }
-
-      setPhase('uploading');
-      const client = requireSupabase();
-      const importId = await uploadRoster(client, {
-        businessId,
-        locationId: locationId!,
-        fileName: asset.name,
-        bytes,
-      });
-
-      setPhase('processing');
-      try {
-        await processImport(client, importId);
-      } finally {
-        void queryClient.invalidateQueries({ queryKey: ['pdfImports', locationId] });
+      setProblems(failed);
+      // A single file opens straight away; several stay in the list.
+      return picked.assets.length === 1 ? last : null;
+    },
+    onSuccess: (opened) => {
+      if (opened) {
+        router.push({
+          pathname: '/pdf-import/[id]',
+          params: { id: opened.id, ...(opened.existing ? { existing: '1' } : {}) },
+        });
       }
-      return importId;
     },
-    onSuccess: (importId) => {
+    onError: (error) => setProblems([{ file: null, key: errorKey(error) }]),
+    onSettled: () => {
       setPhase('idle');
-      if (importId) router.push({ pathname: '/pdf-import/[id]', params: { id: importId } });
-    },
-    onError: (error) => {
-      setPhase('idle');
-      setProblem(errorKey(error));
+      setProgress(null);
     },
   });
 
@@ -175,18 +214,28 @@ export function PdfImportScreen() {
         />
       ) : null}
 
-      {problem ? <Notice tone="danger" message={t(problem)} testID="import-problem" /> : null}
+      {problems.map((p, index) => (
+        <Notice
+          key={index}
+          tone="danger"
+          message={p.file ? `${p.file}: ${t(p.key)}` : t(p.key)}
+          testID="import-problem"
+        />
+      ))}
 
       <Card>
         {busy ? (
           <LoadingState
-            message={
+            message={[
+              progress,
               phase === 'checking'
                 ? t('pdfImport.checking')
                 : phase === 'uploading'
                   ? t('pdfImport.uploading')
-                  : t('pdfImport.processing')
-            }
+                  : t('pdfImport.processing'),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           />
         ) : (
           <Button
@@ -222,6 +271,7 @@ export function PdfImportScreen() {
                         unmatched: item.summary.unmatched ?? 0,
                       })
                     : null,
+                  item.fileDeleted ? t('pdfImport.fileDeletedShort') : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -235,11 +285,16 @@ export function PdfImportScreen() {
                     </View>
                     {item.status === 'uploaded' ||
                     item.status === 'failed' ||
-                    item.status === 'needs_review' ? (
+                    item.status === 'needs_review' ||
+                    (item.status === 'completed' && !item.fileDeleted) ? (
                       armedId === item.id ? (
                         <Button
                           testID={`import-delete-confirm-${item.id}`}
-                          label={t('pdfImport.deleteConfirm')}
+                          label={
+                            item.status === 'completed'
+                              ? t('pdfImport.deleteFileShort')
+                              : t('pdfImport.deleteConfirm')
+                          }
                           variant="danger"
                           size="sm"
                           loading={remove.isPending}
@@ -250,7 +305,11 @@ export function PdfImportScreen() {
                           testID={`import-delete-${item.id}`}
                           icon="trash-outline"
                           size="sm"
-                          accessibilityLabel={t('pdfImport.delete')}
+                          accessibilityLabel={
+                            item.status === 'completed'
+                              ? t('pdfImport.deleteFile')
+                              : t('pdfImport.delete')
+                          }
                           onPress={() => setArmedId(item.id)}
                         />
                       )

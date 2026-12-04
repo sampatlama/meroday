@@ -141,10 +141,11 @@ export interface ReviewSummary {
 }
 
 /**
- * Confirmation needs a decision on every row (nothing, including an unmatched name, is
- * skipped silently), no approved row with errors, and at least one approved row.
+ * Confirmation needs no approved row with errors and at least one approved row. The first
+ * confirmation also needs a decision on every row (nothing, including an unmatched name, is
+ * skipped silently); after that (`completed`) undecided rows can wait.
  */
-export function summarize(rows: readonly ReviewRow[]): ReviewSummary {
+export function summarize(rows: readonly ReviewRow[], completed = false): ReviewSummary {
   const count = (s: RowStatus) => rows.filter((r) => r.reviewStatus === s).length;
   const approvedWithErrors = rows.filter(
     (r) => r.reviewStatus === 'approved' && hasBlockingIssues(r),
@@ -160,7 +161,8 @@ export function summarize(rows: readonly ReviewRow[]): ReviewSummary {
   };
   return {
     ...summary,
-    canConfirm: summary.pending === 0 && approvedWithErrors === 0 && summary.approved > 0,
+    canConfirm:
+      (completed || summary.pending === 0) && approvedWithErrors === 0 && summary.approved > 0,
   };
 }
 

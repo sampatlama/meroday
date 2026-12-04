@@ -92,6 +92,12 @@ describe('summarize', () => {
     expect(s).toMatchObject({ pending: 1, unmatched: 1, canConfirm: false });
   });
 
+  it('lets a completed import add restored rows while others stay undecided', () => {
+    const rows = [row({ reviewStatus: 'approved' }), row({ id: 'r2' })];
+    expect(summarize(rows, true).canConfirm).toBe(true);
+    expect(summarize([row({ reviewStatus: 'imported' })], true).canConfirm).toBe(false);
+  });
+
   it('blocks confirmation when an approved row has errors', () => {
     const s = summarize([row({ reviewStatus: 'approved', endTime: null })]);
     expect(s).toMatchObject({ approvedWithErrors: 1, canConfirm: false });
