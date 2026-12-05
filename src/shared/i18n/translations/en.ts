@@ -435,8 +435,6 @@ export const en = {
     breakdownTitle: 'How your planned time adds up',
     scheduledTime: 'Scheduled time (start to end)',
     unpaidBreaks: 'Unpaid breaks',
-    paidBreaks: 'Paid breaks (counted as working time)',
-    onTask: 'Planned time without any breaks',
     legendWork: 'Work',
     legendPaidBreak: 'Paid break',
     legendUnpaidBreak: 'Unpaid break',

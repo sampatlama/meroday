@@ -54,10 +54,6 @@ describe('EmployeeStatisticsScreen', () => {
     expect(screen.getByTestId('stat-elapsed')).toHaveTextContent('16:30 h', { exact: false });
     expect(screen.getByTestId('stat-shift-count')).toHaveTextContent('2', { exact: false });
     expect(screen.getByTestId('breakdown-unpaid')).toHaveTextContent('− 0:30 h', { exact: false });
-    expect(screen.getByTestId('breakdown-paid-breaks')).toHaveTextContent('0:10 h', {
-      exact: false,
-    });
-    expect(screen.getByTestId('breakdown-on-task')).toHaveTextContent('15:50 h', { exact: false });
     expect(screen.getByTestId('stats-overnight')).toHaveTextContent('1', { exact: false });
   });
 

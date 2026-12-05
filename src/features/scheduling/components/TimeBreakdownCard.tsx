@@ -77,18 +77,6 @@ export function TimeBreakdownCard({ totals }: { totals: PlannedTotals }) {
           strong
           testID="breakdown-paid"
         />
-        <Row
-          label={t('employeeStatistics.paidBreaks')}
-          value={h(totals.paidBreakMinutes)}
-          muted
-          testID="breakdown-paid-breaks"
-        />
-        <Row
-          label={t('employeeStatistics.onTask')}
-          value={h(totals.plannedOnTaskMinutes)}
-          muted
-          testID="breakdown-on-task"
-        />
       </View>
     </Card>
   );
@@ -98,29 +86,19 @@ function Row({
   label,
   value,
   strong,
-  muted,
   testID,
 }: {
   label: string;
   value: string;
   strong?: boolean;
-  muted?: boolean;
   testID?: string;
 }) {
   return (
     <View style={styles.row} accessible accessibilityLabel={`${label}: ${value}`} testID={testID}>
-      <AppText
-        variant={strong ? 'subheading' : 'body'}
-        tone={muted ? 'secondary' : 'primary'}
-        style={styles.rowLabel}
-      >
+      <AppText variant={strong ? 'subheading' : 'body'} style={styles.rowLabel}>
         {label}
       </AppText>
-      <AppText
-        variant={strong ? 'subheading' : 'body'}
-        tone={muted ? 'secondary' : 'primary'}
-        style={styles.rowValue}
-      >
+      <AppText variant={strong ? 'subheading' : 'body'} style={styles.rowValue}>
         {value}
       </AppText>
     </View>

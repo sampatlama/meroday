@@ -443,8 +443,6 @@ export const de: Translations = {
     breakdownTitle: 'So setzt sich deine geplante Zeit zusammen',
     scheduledTime: 'Dienstzeit (Beginn bis Ende)',
     unpaidBreaks: 'Unbezahlte Pausen',
-    paidBreaks: 'Bezahlte Pausen (zählen als Arbeitszeit)',
-    onTask: 'Geplante Zeit ohne jede Pause',
     legendWork: 'Arbeit',
     legendPaidBreak: 'Bezahlte Pause',
     legendUnpaidBreak: 'Unbezahlte Pause',

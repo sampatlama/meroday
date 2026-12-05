@@ -148,6 +148,5 @@ Functions: `shiftWorkingTime`, `plannedTotals`, `dailyTotals`, `weeklyTotals`, `
 
 Statistics tab: week/month switch with previous/next navigation; tiles for planned paid time,
 shift count, average per shift and scheduled time; a breakdown card (scheduled − unpaid breaks =
-planned paid time, paid breaks and time without breaks shown separately, stacked bar with a text
-legend); notes for overnight, DST and invalid shifts; per-day (week) or per-week (month) bars; and
+planned paid time, stacked bar with a text legend for work, paid and unpaid breaks); notes for overnight, DST and invalid shifts; per-day (week) or per-week (month) bars; and
 the previous six periods, each tappable.
