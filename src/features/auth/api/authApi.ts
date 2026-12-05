@@ -117,12 +117,22 @@ export async function updatePassword(client: AppSupabaseClient, password: string
 
 /**
  * Completes an auth redirect (email confirmation or password recovery).
+ * Password-reset emails carry `?token_hash=`, which works on any device (no PKCE verifier).
  * PKCE links carry `?code=`; links from the implicit flow carry tokens in the fragment.
  */
 export async function completeAuthRedirect(
   client: AppSupabaseClient,
-  params: { code?: string; access_token?: string; refresh_token?: string },
+  params: { code?: string; token_hash?: string; access_token?: string; refresh_token?: string },
 ): Promise<Session> {
+  if (params.token_hash) {
+    const { data, error } = await client.auth.verifyOtp({
+      token_hash: params.token_hash,
+      type: 'recovery',
+    });
+    if (error) throw error;
+    if (!data.session) throw new Error('verification returned no session');
+    return data.session;
+  }
   if (params.code) {
     const { data, error } = await client.auth.exchangeCodeForSession(params.code);
     if (error) throw error;

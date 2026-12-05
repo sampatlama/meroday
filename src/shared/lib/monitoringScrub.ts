@@ -7,7 +7,8 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const BEARER = /Bearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const JWT = /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g;
 // Invitation tokens and similar secrets in deep links / query strings.
-const SECRET_PARAM = /([?&#](?:token|access_token|refresh_token|code|key|apikey)=)[^&#\s]+/gi;
+const SECRET_PARAM =
+  /([?&#](?:token|token_hash|access_token|refresh_token|code|key|apikey)=)[^&#\s]+/gi;
 
 export const REDACTED = '[redacted]';
 

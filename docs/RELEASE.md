@@ -91,6 +91,19 @@ overwrite hosted values (for example the Site URL) with the local ones. Check pe
 Changing the minimum length or character rules can make existing passwords stricter only for new
 passwords. If the server rejects a password the form accepted, the app shows `errors.weakPassword`.
 
+### Reset password email template
+
+In Authentication > Emails > Templates > Reset password, every link (button and plain-text
+copy) must point to:
+
+```
+{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&type=recovery
+```
+
+The default `{{ .ConfirmationURL }}` only works on the device that requested the reset. Deploy
+a web build that understands `token_hash` **before** changing the template. The Site URL must
+be the live web URL.
+
 ## Edge functions and cron
 
 Functions (deployed to production on 2026-12-02; redeploy after every change):

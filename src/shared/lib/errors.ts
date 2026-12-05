@@ -23,6 +23,7 @@ const AUTH_CODES: Record<string, TranslationKey> = {
   flow_state_expired: 'errors.linkExpired',
   otp_expired: 'errors.linkExpired',
   bad_code_verifier: 'errors.linkOtherDevice',
+  pkce_code_verifier_not_found: 'errors.linkOtherDevice',
   session_not_found: 'errors.sessionExpired',
   same_password: 'errors.samePassword',
 };

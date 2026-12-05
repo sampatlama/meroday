@@ -40,6 +40,13 @@ describe('completeAuthRedirect', () => {
     expect(exchangeCodeForSession).toHaveBeenCalledWith('c');
   });
 
+  it('verifies a recovery token hash without needing the requesting device', async () => {
+    const verifyOtp = jest.fn().mockResolvedValue({ data: { session }, error: null });
+    const client = fakeClient({ verifyOtp });
+    await expect(completeAuthRedirect(client, { token_hash: 'pkce_h' })).resolves.toBe(session);
+    expect(verifyOtp).toHaveBeenCalledWith({ token_hash: 'pkce_h', type: 'recovery' });
+  });
+
   it('sets the session from implicit-flow tokens', async () => {
     const setSession = jest.fn().mockResolvedValue({ data: { session }, error: null });
     const client = fakeClient({ setSession });

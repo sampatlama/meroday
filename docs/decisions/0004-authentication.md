@@ -9,7 +9,8 @@
    (Keychain/Keystore) through a chunking adapter. AsyncStorage would keep tokens
    unencrypted on the device.
 2. **PKCE flow** for email links (confirmation, password reset), so tokens never appear in URLs.
-   Consequence: a link must be opened on the device that requested it.
+   Consequence: a link must be opened on the device that requested it. Exception: the hosted
+   password-reset email carries a single-use, expiring `token_hash` so it works on any device.
 3. **Roles come only from server data.** `useAppAccess` derives the experience from memberships
    returned under RLS. Nothing from the JWT, user metadata or local state is trusted. The
    temporary dev preview-role switcher was removed.

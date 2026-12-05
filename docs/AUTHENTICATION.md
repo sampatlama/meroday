@@ -40,8 +40,11 @@ Level Security, and every action is authorised again by the database.
 - **Sign out** (Profile): ends the session on this device and revokes its refresh token, clears
   stored tokens and drops all cached server data.
 - **Forgot password** (`/forgot-password`): always shows "check your inbox" (no account
-  enumeration). The email links to `meroday://reset-password?code=…`, where the app exchanges
-  the code and sets a new password. The link only works on the device that requested it (PKCE).
+  enumeration). The hosted "Reset password" email links to
+  `<site URL>/reset-password?token_hash=…&type=recovery` (template in RELEASE.md), where the
+  token hash is verified and a new password is set. The link works on any device and opens the
+  web app. The default template (local stack) sends a PKCE `?code=` link instead, which only
+  works on the device that requested it; the screen supports both.
 
 ### Invitations
 

@@ -11,6 +11,7 @@ describe('errorKey', () => {
     [{ code: 'over_email_send_rate_limit' }, 'errors.emailRateLimited'],
     [{ code: 'over_request_rate_limit' }, 'errors.rateLimited'],
     [{ code: 'bad_code_verifier' }, 'errors.linkOtherDevice'],
+    [{ code: 'pkce_code_verifier_not_found' }, 'errors.linkOtherDevice'],
     [{ code: '42501', message: 'not allowed to create this invitation' }, 'errors.forbidden'],
     [{ code: '23505', message: 'duplicate key' }, 'errors.duplicate'],
     [

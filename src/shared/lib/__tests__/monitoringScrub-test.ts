@@ -9,6 +9,9 @@ describe('monitoring scrub', () => {
     expect(scrubString('meroday://join?token=abc123&x=1')).toBe(
       `meroday://join?token=${REDACTED}&x=1`,
     );
+    expect(scrubString('/reset-password?token_hash=pkce_abc')).toBe(
+      `/reset-password?token_hash=${REDACTED}`,
+    );
     expect(scrubString('/rest/v1/profiles?email=eq.a@b.co')).not.toContain('a@b.co');
   });
 
