@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { saveMemberAssignment, type Catalog } from '@/features/scheduling/api/scheduleApi';
 import type { RosterMember } from '@/features/scheduling/domain/roster';
@@ -12,6 +12,7 @@ import {
   Notice,
   Screen,
   Section,
+  Sheet,
 } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
 import { errorKey } from '@/shared/lib/errors';
@@ -39,12 +40,7 @@ export function MemberAssignmentSheet({
   onClose,
 }: MemberAssignmentSheetProps) {
   return (
-    <Modal
-      visible={member !== null}
-      animationType="slide"
-      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
-      onRequestClose={onClose}
-    >
+    <Sheet visible={member !== null} onClose={onClose}>
       {member ? (
         <Body
           key={member.membershipId}
@@ -54,7 +50,7 @@ export function MemberAssignmentSheet({
           onClose={onClose}
         />
       ) : null}
-    </Modal>
+    </Sheet>
   );
 }
 

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, spacing } from '@/shared/theme';
+import { colors, radius, spacing } from '@/shared/theme';
 
 import { AppText } from './AppText';
 import { Icon } from './Icon';
+import type { InteractionState } from './interaction';
 
 export interface ListItemProps {
   title: string;
@@ -44,7 +45,7 @@ export function ListItem({
       </View>
       {trailing}
       {onPress && !disabled && !trailing ? (
-        <Icon name="chevron-forward" size={18} color={colors.textMuted} />
+        <Icon name="chevron-forward" size={16} color={colors.textDisabled} />
       ) : null}
     </>
   );
@@ -66,7 +67,11 @@ export function ListItem({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
-      style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
+      style={({ pressed, hovered }: InteractionState) => [
+        rowStyle,
+        hovered && styles.hovered,
+        pressed && styles.pressed,
+      ]}
     >
       {content}
     </Pressable>
@@ -80,16 +85,21 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     minHeight: 56,
     paddingVertical: spacing.md,
+    borderRadius: radius.sm,
   },
   divider: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
+    borderRadius: 0,
   },
   text: {
     flex: 1,
     gap: spacing.xxs,
   },
+  hovered: {
+    opacity: 0.85,
+  },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.6,
   },
 });

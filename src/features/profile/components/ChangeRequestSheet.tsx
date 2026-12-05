@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   AppText,
@@ -13,6 +13,7 @@ import {
   Notice,
   Screen,
   Section,
+  Sheet,
   TextField,
 } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
@@ -47,14 +48,9 @@ export interface ChangeRequestSheetProps {
 /** Lets a member ask their business to correct information they cannot change themselves. */
 export function ChangeRequestSheet({ visible, membershipId, onClose }: ChangeRequestSheetProps) {
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
-      onRequestClose={onClose}
-    >
+    <Sheet visible={visible} onClose={onClose}>
       {visible ? <Body membershipId={membershipId} onClose={onClose} /> : null}
-    </Modal>
+    </Sheet>
   );
 }
 

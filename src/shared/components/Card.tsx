@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 
 import { colors, radius, shadows, spacing, type SpacingToken } from '@/shared/theme';
 
+import type { InteractionState } from './interaction';
+
 export interface CardProps {
   children: ReactNode;
   variant?: 'elevated' | 'outlined' | 'tonal';
@@ -46,7 +48,11 @@ export function Card({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [baseStyle, pressed && styles.pressed]}
+      style={({ pressed, hovered }: InteractionState) => [
+        baseStyle,
+        hovered && styles.hovered,
+        pressed && styles.pressed,
+      ]}
     >
       {children}
     </Pressable>
@@ -59,7 +65,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   elevated: {
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border,
     ...shadows.card,
   },
@@ -67,10 +73,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  // Secondary panels (summaries, hints, empty sections): a quiet grey well, not a colour.
   tonal: {
-    backgroundColor: colors.accentSubtle,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  hovered: {
+    borderColor: colors.borderStrong,
   },
   pressed: {
-    opacity: 0.85,
+    backgroundColor: colors.surfaceHover,
+    borderColor: colors.borderStrong,
   },
 });

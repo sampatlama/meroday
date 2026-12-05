@@ -4,6 +4,8 @@
 export { colors, type ColorToken } from './colors';
 export { CONTRAST_AA, contrastRatio, relativeLuminance } from './contrast';
 export { layout, radius, shadows, spacing, touchTarget, type SpacingToken } from './layout';
+export { useIsWideLayout } from './responsive';
+export { injectWebStyles } from './webStyles';
 export {
   fontFamily,
   fontWeight,

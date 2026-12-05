@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { colors, layout, spacing } from '@/shared/theme';
+import { colors, layout, spacing, useIsWideLayout } from '@/shared/theme';
 
 export interface ScreenProps {
   children: ReactNode;
@@ -34,8 +34,11 @@ export function Screen({
   style,
   testID,
 }: ScreenProps) {
+  const wide = useIsWideLayout();
   const content = (
-    <View style={[styles.content, centered && styles.centered, style]}>{children}</View>
+    <View style={[styles.content, wide && styles.contentWide, centered && styles.centered, style]}>
+      {children}
+    </View>
   );
 
   return (
@@ -81,6 +84,12 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
     gap: spacing.xl,
+  },
+  // Desktop/tablet: more air around the content column.
+  contentWide: {
+    paddingHorizontal: spacing.xxl,
+    paddingTop: spacing.xxl,
+    paddingBottom: spacing.xxxl,
   },
   centered: {
     alignItems: 'center',

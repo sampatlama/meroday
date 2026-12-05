@@ -1,9 +1,10 @@
 import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { colors, radius, spacing, touchTarget, type ColorToken } from '@/shared/theme';
+import { colors, radius, shadows, spacing, touchTarget, type ColorToken } from '@/shared/theme';
 
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
+import type { InteractionState } from './interaction';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -24,27 +25,53 @@ export interface ButtonProps {
 
 interface VariantStyle {
   background: ColorToken | 'transparent';
+  hovered: ColorToken;
   pressed: ColorToken;
   text: ColorToken;
   border?: ColorToken;
+  /** Raised variants get a hairline shadow so they sit on the surface like Linear's buttons. */
+  raised?: boolean;
 }
 
 const variants: Record<ButtonVariant, VariantStyle> = {
-  primary: { background: 'accent', pressed: 'accentPressed', text: 'onAccent' },
+  primary: {
+    background: 'accent',
+    hovered: 'accentPressed',
+    pressed: 'accentPressed',
+    text: 'onAccent',
+    raised: true,
+  },
   secondary: {
     background: 'surface',
+    hovered: 'surfaceHover',
     pressed: 'surfaceMuted',
     text: 'textPrimary',
-    border: 'borderStrong',
+    border: 'border',
+    raised: true,
   },
-  ghost: { background: 'transparent', pressed: 'accentSubtle', text: 'accent' },
-  danger: { background: 'surface', pressed: 'dangerSubtle', text: 'danger', border: 'danger' },
+  ghost: {
+    background: 'transparent',
+    hovered: 'accentSubtle',
+    pressed: 'accentSubtleStrong',
+    text: 'accent',
+  },
+  danger: {
+    background: 'surface',
+    hovered: 'dangerSubtle',
+    pressed: 'dangerSubtle',
+    text: 'danger',
+    border: 'border',
+    raised: true,
+  },
 };
 
-const sizes: Record<ButtonSize, { minHeight: number; paddingHorizontal: number; icon: number }> = {
-  sm: { minHeight: 36, paddingHorizontal: spacing.md, icon: 16 },
-  md: { minHeight: touchTarget.comfortable, paddingHorizontal: spacing.lg, icon: 20 },
-  lg: { minHeight: 56, paddingHorizontal: spacing.xl, icon: 22 },
+const sizes: Record<
+  ButtonSize,
+  { minHeight: number; paddingHorizontal: number; icon: number; radius: number }
+> = {
+  sm: { minHeight: 32, paddingHorizontal: spacing.md, icon: 15, radius: radius.sm },
+  md: { minHeight: touchTarget.min, paddingHorizontal: spacing.lg, icon: 18, radius: radius.md },
+  lg: { minHeight: 52, paddingHorizontal: spacing.xl, icon: 20, radius: radius.md },
 };
 
 /**
@@ -80,17 +107,21 @@ export function Button({
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }: InteractionState) => [
         styles.base,
+        v.raised && shadows.card,
         {
           minHeight: s.minHeight,
           paddingHorizontal: s.paddingHorizontal,
+          borderRadius: s.radius,
           backgroundColor:
             pressed && !inactive
               ? colors[v.pressed]
-              : v.background === 'transparent'
-                ? 'transparent'
-                : colors[v.background],
+              : hovered && !inactive
+                ? colors[v.hovered]
+                : v.background === 'transparent'
+                  ? 'transparent'
+                  : colors[v.background],
           borderColor: v.border ? colors[v.border] : 'transparent',
         },
         fullWidth && styles.fullWidth,
@@ -105,7 +136,7 @@ export function Button({
           <Icon name={icon} size={s.icon} color={textColor} />
         ) : null}
         <AppText
-          variant={size === 'sm' ? 'label' : 'bodyStrong'}
+          variant={size === 'lg' ? 'bodyStrong' : 'label'}
           style={{ color: textColor }}
           numberOfLines={2}
           align="center"
@@ -119,7 +150,6 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: radius.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -133,10 +163,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs + spacing.xxs,
     flexShrink: 1,
   },
   disabled: {
-    opacity: 0.45,
+    opacity: 0.5,
   },
 });

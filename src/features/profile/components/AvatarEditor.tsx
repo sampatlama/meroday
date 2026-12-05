@@ -4,7 +4,7 @@ import { Image, Modal, Platform, StyleSheet, View } from 'react-native';
 import { AppText, Avatar, Button, Card, IconButton, Notice } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
 import { errorKey } from '@/shared/lib/errors';
-import { spacing } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 
 import { pickAvatarImage, type PreparedAvatar } from '../api/avatarImage';
 import { useAvatarUrl, useRemoveAvatar, useUploadAvatar } from '../hooks/useProfileActions';
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing.sm },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: colors.overlay,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.lg,

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useSessionStore } from '@/features/auth/store/sessionStore';
 import type { RosterMember } from '@/features/scheduling/domain/roster';
@@ -14,6 +14,7 @@ import {
   Notice,
   Screen,
   Section,
+  Sheet,
   TextField,
 } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
@@ -50,12 +51,7 @@ export function RowEditorSheet({
   scope,
 }: RowEditorSheetProps) {
   return (
-    <Modal
-      visible={row !== null}
-      animationType="slide"
-      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
-      onRequestClose={onClose}
-    >
+    <Sheet visible={row !== null} onClose={onClose}>
       {row ? (
         <Body
           key={row.id}
@@ -66,7 +62,7 @@ export function RowEditorSheet({
           scope={scope}
         />
       ) : null}
-    </Modal>
+    </Sheet>
   );
 }
 

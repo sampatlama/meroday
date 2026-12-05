@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    height: 4,
+    height: 3,
     borderRadius: radius.pill,
     backgroundColor: colors.border,
   },

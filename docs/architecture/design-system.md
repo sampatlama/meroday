@@ -1,8 +1,11 @@
 # Design system
 
-Modern, minimal and professional. Neutral slate backgrounds, white surfaces and **one accent
-colour (deep teal)**. Light theme only for now; all colours are semantic tokens, so a dark
-theme can be added later without changing components.
+Linear-inspired: calm, dense and precise. Cool near-neutral greys, white surfaces with
+1 px borders, very soft shadows and **one indigo accent** used sparingly (primary actions,
+selection, focus). Inter is the only typeface (regular / medium / semibold), with slightly
+negative tracking on headings. The warm sunrise brand mark is the only warm element.
+Light theme only for now; all colours are semantic tokens, so a dark theme can be added
+later without changing components.
 
 Preview every component in the running app: **Profile → Developer tools → Component gallery**
 (development builds only, route `/dev/components`).
@@ -13,7 +16,9 @@ Preview every component in the running app: **Profile → Developer tools → Co
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `colors.ts`     | Raw `palette` (internal) and semantic `colors`: background, surface, text tiers, accent, danger/warning/success (+ subtle fills), border, overlay |
 | `typography.ts` | `display`, `title`, `heading`, `subheading`, `body`, `bodyStrong`, `label`, `caption`, `overline`; explicit line heights; font-scale caps         |
-| `layout.ts`     | `spacing` (4-pt scale `xxs`…`xxxl`), `radius` (`sm`…`pill`), `touchTarget` (44/48), `layout`, `shadows`                                           |
+| `layout.ts`     | `spacing` (4-pt scale `xxs`…`xxxl`), `radius` (`xs`…`pill`), `touchTarget` (44/48), `layout` (incl. `wideBreakpoint`, `sidebarWidth`), `shadows`  |
+| `responsive.ts` | `useIsWideLayout()`: true from 900 px wide (tablet landscape, desktop browsers)                                                                   |
+| `webStyles*.ts` | Browser-only CSS injected at startup: font smoothing, 120 ms transitions, `:focus-visible` ring, selection colour, reduced-motion opt-out         |
 | `contrast.ts`   | WCAG contrast-ratio helpers used by the token tests                                                                                               |
 
 Rules:
@@ -63,9 +68,21 @@ German strings are often 30–50% longer. Components are built to grow rather th
 | `LoadingState`, `Skeleton`, `SkeletonCard` | Loading states                                                                                    |
 | `EmptyState`                               | Icon, title, message, optional action; `compact` variant                                          |
 | `ErrorState`                               | Translated default copy, optional retry with loading state                                        |
-| `BottomTabBar`, `tabIcon`                  | Bottom navigation used by both tab layouts                                                        |
+| `BottomTabBar`, `tabIcon`                  | Navigation for both tab layouts: bottom bar on phones, sidebar on wide screens                    |
+| `Sheet`                                    | Editor modal: page sheet / full screen on phones, centred dialog on wide screens                  |
 
 Schedule-specific components live in `src/features/scheduling/components`:
 `WeekStrip` (7-day selector with shift dots), `WeekNavigator` (previous/next week),
 `ShiftCard` (time, person, position, location, hours, break, draft/published) and
 `DailyHoursList` (planned hours per day with proportional bars and text values).
+
+## Interaction and responsive behaviour
+
+- **Hover:** pressables read `hovered` (React Native Web only) through `InteractionState`
+  (`src/shared/components/interaction.ts`); native platforms ignore it.
+- **Focus:** inputs show an accent border plus a soft halo; other controls get the browser
+  `:focus-visible` ring from `webStyles.web.ts`.
+- **Wide layout (≥ 900 px):** tab layouts pass `tabBarPosition: 'left'`, so `BottomTabBar`
+  renders a 240 px sidebar; `Screen` adds more padding (content column max 720 px);
+  `StatTile`s sit four in a row; `Sheet` becomes a centred dialog; auth screens show the form
+  in a raised panel.

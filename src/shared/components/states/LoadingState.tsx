@@ -23,8 +23,8 @@ export function LoadingState({ message, fill = false }: LoadingStateProps) {
       accessibilityLabel={text}
       accessibilityState={{ busy: true }}
     >
-      <ActivityIndicator size="large" color={colors.accent} />
-      <AppText variant="label" tone="secondary" align="center">
+      <ActivityIndicator size="small" color={colors.textMuted} />
+      <AppText variant="label" tone="muted" align="center">
         {text}
       </AppText>
     </View>

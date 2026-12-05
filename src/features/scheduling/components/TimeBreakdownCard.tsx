@@ -108,7 +108,7 @@ function Row({
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    height: 14,
+    height: 10,
     borderRadius: radius.pill,
     overflow: 'hidden',
     backgroundColor: colors.surfaceMuted,

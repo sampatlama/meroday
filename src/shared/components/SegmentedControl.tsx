@@ -69,6 +69,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: colors.surfaceMuted,
     borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
     padding: spacing.xxs,
     gap: spacing.xxs,
   },
@@ -86,6 +88,8 @@ const styles = StyleSheet.create({
   },
   selected: {
     backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
     ...shadows.card,
   },
 });

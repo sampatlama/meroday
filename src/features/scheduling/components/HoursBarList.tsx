@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   label: { width: 76 },
   track: {
     flex: 1,
-    height: 10,
+    height: 8,
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceMuted,
     overflow: 'hidden',

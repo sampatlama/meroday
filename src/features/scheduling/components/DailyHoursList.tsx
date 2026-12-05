@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   },
   track: {
     flex: 1,
-    height: 10,
+    height: 8,
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceMuted,
     overflow: 'hidden',

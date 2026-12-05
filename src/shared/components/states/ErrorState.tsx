@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { useTranslation } from '@/shared/i18n';
-import { colors, radius, spacing } from '@/shared/theme';
+import { colors, radius, shadows, spacing } from '@/shared/theme';
 
 import { AppText } from '../AppText';
 import { Button } from '../Button';
@@ -21,13 +21,13 @@ export function ErrorState({ title, message, onRetry, retrying = false, testID }
   return (
     <View testID={testID} style={styles.container} accessibilityRole="alert">
       <View style={styles.iconWrap}>
-        <Icon name="alert-circle-outline" size={28} color={colors.danger} />
+        <Icon name="alert-circle-outline" size={24} color={colors.danger} />
       </View>
       <View style={styles.text}>
         <AppText variant="subheading" align="center">
           {title ?? t('states.errorTitle')}
         </AppText>
-        <AppText tone="secondary" align="center">
+        <AppText tone="muted" align="center">
           {message ?? t('states.errorMessage')}
         </AppText>
       </View>
@@ -57,10 +57,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   iconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.pill,
-    backgroundColor: colors.dangerSubtle,
+    width: 52,
+    height: 52,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadows.card,
     alignItems: 'center',
     justifyContent: 'center',
   },

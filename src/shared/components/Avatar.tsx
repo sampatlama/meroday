@@ -44,7 +44,7 @@ export function Avatar({ name, size = 'md', uri, testID }: AvatarProps) {
       ) : (
         <AppText
           variant={size === 'lg' || size === 'xl' ? 'heading' : size === 'xs' ? 'caption' : 'label'}
-          tone="accent"
+          tone="secondary"
           maxFontSizeMultiplier={1}
         >
           {getInitials(name)}
@@ -57,7 +57,9 @@ export function Avatar({ name, size = 'md', uri, testID }: AvatarProps) {
 const styles = StyleSheet.create({
   base: {
     borderRadius: radius.pill,
-    backgroundColor: colors.accentSubtleStrong,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

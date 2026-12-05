@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Modal, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, IconButton, Notice, Screen, TextField } from '@/shared/components';
+import { AppText, Button, IconButton, Notice, Screen, Sheet, TextField } from '@/shared/components';
 import { useTranslation, type TranslationKey } from '@/shared/i18n';
 import { errorKey } from '@/shared/lib/errors';
 import { spacing } from '@/shared/theme';
@@ -24,14 +24,9 @@ export interface EditNameSheetProps {
 /** Name editor used for one's own name and for authorized edits of team members. */
 export function EditNameSheet(props: EditNameSheetProps) {
   return (
-    <Modal
-      visible={props.visible}
-      animationType="slide"
-      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
-      onRequestClose={props.onClose}
-    >
+    <Sheet visible={props.visible} onClose={props.onClose}>
       {props.visible ? <Body key={props.initialName} {...props} /> : null}
-    </Modal>
+    </Sheet>
   );
 }
 

@@ -1,4 +1,4 @@
-import { colors, palette } from '../colors';
+import { colors } from '../colors';
 import { CONTRAST_AA, contrastRatio } from '../contrast';
 
 describe('contrastRatio', () => {
@@ -36,6 +36,11 @@ describe('color tokens', () => {
     ['danger', 'dangerSubtle'],
     ['warning', 'warningSubtle'],
     ['success', 'successSubtle'],
+    ['textPrimary', 'surfaceWarm'],
+    ['textSecondary', 'surfaceWarm'],
+    ['textMuted', 'surfaceMuted'],
+    ['textSecondary', 'surfaceHover'],
+    ['accent', 'surfaceMuted'],
   ];
 
   it.each(textPairs)('%s on %s meets WCAG AA for normal text', (fg, bg) => {
@@ -43,8 +48,8 @@ describe('color tokens', () => {
   });
 
   it('input borders are distinguishable from the surface (non-text contrast)', () => {
-    // Inputs use the strong border at rest and accent when focused.
-    expect(contrastRatio(palette.slate500, colors.surface)).toBeGreaterThanOrEqual(
+    // Inputs use the input border at rest and accent when focused.
+    expect(contrastRatio(colors.borderInput, colors.surface)).toBeGreaterThanOrEqual(
       CONTRAST_AA.uiComponent,
     );
     expect(contrastRatio(colors.accent, colors.surface)).toBeGreaterThanOrEqual(

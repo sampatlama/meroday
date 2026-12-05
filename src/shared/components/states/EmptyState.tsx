@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/shared/theme';
+import { colors, radius, shadows, spacing } from '@/shared/theme';
 
 import { AppText } from '../AppText';
 import { Button } from '../Button';
@@ -27,14 +27,14 @@ export function EmptyState({
   return (
     <View testID={testID} style={[styles.container, compact && styles.compact]}>
       <View style={[styles.iconWrap, compact && styles.iconWrapCompact]}>
-        <Icon name={icon} size={compact ? 22 : 28} color={colors.accent} />
+        <Icon name={icon} size={compact ? 20 : 24} color={colors.textSecondary} />
       </View>
       <View style={styles.text}>
         <AppText variant={compact ? 'bodyStrong' : 'subheading'} align="center">
           {title}
         </AppText>
         {message ? (
-          <AppText variant={compact ? 'caption' : 'body'} tone="secondary" align="center">
+          <AppText variant={compact ? 'caption' : 'body'} tone="muted" align="center">
             {message}
           </AppText>
         ) : null}
@@ -67,16 +67,20 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xl,
   },
   iconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.pill,
-    backgroundColor: colors.accentSubtle,
+    width: 52,
+    height: 52,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadows.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconWrapCompact: {
-    width: 48,
-    height: 48,
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
   },
   text: {
     gap: spacing.xs,

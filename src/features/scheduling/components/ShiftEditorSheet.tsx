@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Modal, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   AppText,
@@ -12,6 +12,7 @@ import {
   Screen,
   Section,
   SegmentedControl,
+  Sheet,
   TextField,
 } from '@/shared/components';
 import { useTranslation } from '@/shared/i18n';
@@ -103,12 +104,7 @@ function initialState(target: EditorTarget) {
 /** Bottom sheet to create or edit a shift without leaving the roster. */
 export function ShiftEditorSheet(props: ShiftEditorSheetProps) {
   return (
-    <Modal
-      visible={props.target !== null}
-      animationType="slide"
-      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
-      onRequestClose={props.onClose}
-    >
+    <Sheet visible={props.target !== null} onClose={props.onClose}>
       {props.target ? (
         <EditorBody
           key={
@@ -120,7 +116,7 @@ export function ShiftEditorSheet(props: ShiftEditorSheetProps) {
           target={props.target}
         />
       ) : null}
-    </Modal>
+    </Sheet>
   );
 }
 

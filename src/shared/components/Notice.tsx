@@ -8,10 +8,10 @@ import { Icon, type IconName } from './Icon';
 export type NoticeTone = 'info' | 'success' | 'warning' | 'danger';
 
 const tones: Record<NoticeTone, { bg: ColorToken; fg: ColorToken; icon: IconName }> = {
-  info: { bg: 'accentSubtle', fg: 'accent', icon: 'information-circle-outline' },
-  success: { bg: 'successSubtle', fg: 'success', icon: 'checkmark-circle-outline' },
-  warning: { bg: 'warningSubtle', fg: 'warning', icon: 'alert-circle-outline' },
-  danger: { bg: 'dangerSubtle', fg: 'danger', icon: 'alert-circle-outline' },
+  info: { bg: 'accentSubtle', fg: 'accent', icon: 'information-circle' },
+  success: { bg: 'successSubtle', fg: 'success', icon: 'checkmark-circle' },
+  warning: { bg: 'warningSubtle', fg: 'warning', icon: 'warning' },
+  danger: { bg: 'dangerSubtle', fg: 'danger', icon: 'alert-circle' },
 };
 
 export interface NoticeProps {
@@ -30,8 +30,8 @@ export function Notice({ message, tone = 'info', testID }: NoticeProps) {
       accessibilityLiveRegion="polite"
       style={[styles.box, { backgroundColor: colors[t.bg] }]}
     >
-      <Icon name={t.icon} size={20} color={colors[t.fg]} />
-      <AppText variant="label" style={[styles.text, { color: colors[t.fg] }]}>
+      <Icon name={t.icon} size={18} color={colors[t.fg]} />
+      <AppText variant="label" tone="primary" style={styles.text}>
         {message}
       </AppText>
     </View>
@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
   box: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: spacing.sm,
+    gap: spacing.sm + spacing.xxs,
     padding: spacing.md,
     borderRadius: radius.md,
   },

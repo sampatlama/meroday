@@ -4,6 +4,7 @@ import { colors, radius, spacing } from '@/shared/theme';
 
 import { AppText } from './AppText';
 import { Icon } from './Icon';
+import type { InteractionState } from './interaction';
 
 export interface Option<T extends string> {
   value: T;
@@ -43,9 +44,10 @@ export function OptionList<T extends string>({
               accessibilityState={{ checked: selected }}
               accessibilityLabel={option.label}
               accessibilityHint={option.description}
-              style={({ pressed }) => [
+              style={({ pressed, hovered }: InteractionState) => [
                 styles.row,
                 index > 0 && styles.divider,
+                hovered && !selected && styles.hovered,
                 selected && styles.selected,
                 pressed && styles.pressed,
               ]}
@@ -62,7 +64,7 @@ export function OptionList<T extends string>({
               </View>
               <Icon
                 name={selected ? 'radio-button-on' : 'radio-button-off'}
-                size={22}
+                size={20}
                 color={selected ? colors.accent : colors.textMuted}
               />
             </Pressable>
@@ -81,8 +83,8 @@ export function OptionList<T extends string>({
 const styles = StyleSheet.create({
   list: {
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.md,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
     backgroundColor: colors.surface,
     overflow: 'hidden',
   },
@@ -99,7 +101,10 @@ const styles = StyleSheet.create({
   },
   divider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    borderTopColor: colors.borderSubtle,
+  },
+  hovered: {
+    backgroundColor: colors.surfaceHover,
   },
   selected: {
     backgroundColor: colors.accentSubtle,

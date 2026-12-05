@@ -1,5 +1,12 @@
 import { useState, type ComponentRef, type Ref } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  TextInput,
+  View,
+  type TextInputProps,
+  type ViewStyle,
+} from 'react-native';
 
 import {
   colors,
@@ -46,17 +53,18 @@ export function TextField({
   const [revealed, setRevealed] = useState(false);
   const hasError = Boolean(errorText);
 
-  const borderColor = hasError ? colors.danger : focused ? colors.accent : colors.borderStrong;
+  const borderColor = hasError ? colors.danger : focused ? colors.accent : colors.borderInput;
 
   return (
     <View style={[styles.container, containerStyle]}>
-      <AppText variant="label" tone="secondary">
+      <AppText variant="label" tone="primary">
         {label}
       </AppText>
       <View
         style={[
           styles.field,
-          { borderColor, borderWidth: focused || hasError ? 2 : 1 },
+          { borderColor },
+          focused && !hasError && styles.fieldFocused,
           disabled && styles.fieldDisabled,
         ]}
       >
@@ -111,7 +119,7 @@ export function TextField({
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.xs,
+    gap: spacing.xs + spacing.xxs,
   },
   field: {
     flexDirection: 'row',
@@ -120,14 +128,22 @@ const styles = StyleSheet.create({
     minHeight: touchTarget.comfortable,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
+    borderWidth: 1,
     backgroundColor: colors.surface,
   },
+  // A soft accent halo instead of a thicker border, so the text does not shift on focus.
+  fieldFocused: Platform.select<ViewStyle>({
+    web: { boxShadow: `0 0 0 3px ${colors.accentSubtleStrong}` },
+    default: { borderWidth: 1.5 },
+  }),
   fieldDisabled: {
     backgroundColor: colors.surfaceMuted,
   },
   input: {
     flex: 1,
     ...typography.body,
+    // 16px keeps iOS Safari from zooming into the field on focus.
+    fontSize: 16,
     color: colors.textPrimary,
     paddingVertical: spacing.sm,
   },

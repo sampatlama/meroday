@@ -308,6 +308,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+    backgroundColor: colors.surfaceHover,
   },
   nameHeader: {
     alignItems: 'flex-start',
@@ -323,13 +324,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
   },
   row: {
     flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
   },
   openRow: {
     backgroundColor: colors.warningSubtle,
@@ -338,8 +339,8 @@ const styles = StyleSheet.create({
     width: DAY_WIDTH,
     padding: GAP,
     gap: GAP,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: colors.border,
+    borderRightWidth: 1,
+    borderRightColor: colors.borderSubtle,
   },
   today: {
     backgroundColor: colors.accentSubtle,
@@ -349,8 +350,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xxs,
-    borderRadius: radius.sm,
-    borderLeftWidth: 4,
+    borderRadius: radius.xs,
+    borderLeftWidth: 3,
     backgroundColor: colors.surfaceMuted,
   },
   chipOpen: {

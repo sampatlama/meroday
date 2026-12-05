@@ -25,5 +25,6 @@ export { EmptyState, type EmptyStateProps } from './states/EmptyState';
 export { ErrorState, type ErrorStateProps } from './states/ErrorState';
 export { LoadingState, type LoadingStateProps } from './states/LoadingState';
 export { Skeleton, SkeletonCard, type SkeletonProps } from './states/Skeleton';
+export { Sheet, type SheetProps } from './Sheet';
 export { TextField, type TextFieldProps } from './TextField';
 export { SupportContact, type SupportContactProps } from './SupportContact';

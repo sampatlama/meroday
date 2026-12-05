@@ -49,9 +49,10 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.xs,
   },
-  withOverline: { paddingTop: spacing.lg },
+  withOverline: { paddingTop: spacing.sm },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.xs,
   },
 });

@@ -18,10 +18,11 @@ export const spacing = {
 export type SpacingToken = keyof typeof spacing;
 
 export const radius = {
+  xs: 4,
   sm: 6,
-  md: 10,
-  lg: 14,
-  xl: 20,
+  md: 8,
+  lg: 12,
+  xl: 16,
   pill: 999,
 } as const;
 
@@ -37,26 +38,38 @@ export const touchTarget = {
 export const layout = {
   screenPaddingHorizontal: spacing.lg,
   /** Content width cap for tablets so lines stay readable. */
-  maxContentWidth: 640,
+  maxContentWidth: 720,
   tabBarHeight: 56,
+  /** Width of the navigation sidebar that replaces the tab bar on wide screens. */
+  sidebarWidth: 240,
+  /** Window width from which the app switches to the desktop/tablet layout. */
+  wideBreakpoint: 900,
 } as const;
 
+/**
+ * Elevation. Surfaces rely on hairline borders first; shadows only add a hint of depth.
+ * Web uses `boxShadow` so the result matches the native look instead of RN-web's fallback.
+ */
 export const shadows = {
   card: Platform.select<ViewStyle>({
+    web: { boxShadow: '0 1px 2px rgba(16, 16, 22, 0.04)' },
     ios: {
       shadowColor: colors.shadow,
-      shadowOpacity: 0.06,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 2,
+      shadowOffset: { width: 0, height: 1 },
     },
     default: { elevation: 1 },
   }),
   raised: Platform.select<ViewStyle>({
+    web: {
+      boxShadow: '0 1px 2px rgba(16, 16, 22, 0.05), 0 8px 24px -6px rgba(16, 16, 22, 0.12)',
+    },
     ios: {
       shadowColor: colors.shadow,
       shadowOpacity: 0.1,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 4 },
+      shadowRadius: 18,
+      shadowOffset: { width: 0, height: 6 },
     },
     default: { elevation: 4 },
   }),

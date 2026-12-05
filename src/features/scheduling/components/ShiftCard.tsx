@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   rail: {
-    width: 4,
+    width: 3,
     backgroundColor: colors.accent,
     borderTopLeftRadius: radius.lg,
     borderBottomLeftRadius: radius.lg,

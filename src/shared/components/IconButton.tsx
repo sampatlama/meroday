@@ -3,6 +3,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { colors, radius, touchTarget } from '@/shared/theme';
 
 import { Icon, type IconName } from './Icon';
+import type { InteractionState } from './interaction';
 
 export interface IconButtonProps {
   icon: IconName;
@@ -34,15 +35,16 @@ export function IconButton({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       hitSlop={size === 'sm' ? 6 : undefined}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }: InteractionState) => [
         styles.base,
         size === 'sm' && styles.small,
         variant === 'tonal' && styles.tonal,
+        hovered && styles.hovered,
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}
     >
-      <Icon name={icon} size={size === 'sm' ? 16 : 22} color={colors.textPrimary} />
+      <Icon name={icon} size={size === 'sm' ? 16 : 20} color={colors.textSecondary} />
     </Pressable>
   );
 }
@@ -51,12 +53,17 @@ const styles = StyleSheet.create({
   base: {
     width: touchTarget.min,
     height: touchTarget.min,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  small: { width: 32, height: 32 },
+  small: { width: 32, height: 32, borderRadius: radius.sm },
   tonal: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  hovered: {
     backgroundColor: colors.surfaceMuted,
   },
   pressed: {

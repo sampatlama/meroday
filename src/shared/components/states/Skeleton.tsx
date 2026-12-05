@@ -33,8 +33,8 @@ export function Skeleton({ width = '100%', height = 16, radius = radiusTokens.sm
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.5, duration: 700, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.55, duration: 800, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration: 800, useNativeDriver: true }),
       ]),
     );
     loop.start();
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     borderRadius: radiusTokens.lg,
     backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border,
   },
 });

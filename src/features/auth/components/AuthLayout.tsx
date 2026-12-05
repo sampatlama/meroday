@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
 import { AppText, Screen } from '@/shared/components';
-import { radius, spacing } from '@/shared/theme';
+import { colors, radius, shadows, spacing, useIsWideLayout } from '@/shared/theme';
 
 export interface AuthLayoutProps {
   title: string;
@@ -23,21 +23,10 @@ export function AuthLayout({
   headerAccessory,
   testID,
 }: AuthLayoutProps) {
-  return (
-    <Screen edges={['top', 'bottom']} testID={testID}>
-      <View style={styles.topRow}>
-        <View
-          style={styles.brand}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <Image source={require('../../../../assets/brand-mark.png')} style={styles.mark} />
-          <AppText variant="subheading" tone="accent">
-            Meroday
-          </AppText>
-        </View>
-        {headerAccessory ? <View style={styles.accessory}>{headerAccessory}</View> : null}
-      </View>
+  // Wide screens: the form sits in a bordered panel centred on the canvas.
+  const wide = useIsWideLayout();
+  const form = (
+    <>
       <View style={styles.header}>
         <AppText variant="title" accessibilityRole="header">
           {title}
@@ -45,12 +34,40 @@ export function AuthLayout({
         {subtitle ? <AppText tone="secondary">{subtitle}</AppText> : null}
       </View>
       <View style={styles.body}>{children}</View>
+    </>
+  );
+  return (
+    <Screen edges={['top', 'bottom']} testID={testID} style={styles.column}>
+      <View style={styles.topRow}>
+        <View
+          style={styles.brand}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Image source={require('../../../../assets/brand-mark.png')} style={styles.mark} />
+          <AppText variant="heading">Meroday</AppText>
+        </View>
+        {headerAccessory ? <View style={styles.accessory}>{headerAccessory}</View> : null}
+      </View>
+      {wide ? <View style={styles.panel}>{form}</View> : form}
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  column: {
+    maxWidth: 460,
+  },
+  panel: {
+    gap: spacing.xl,
+    padding: spacing.xxl,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    ...shadows.raised,
+  },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -66,12 +83,12 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   mark: {
-    width: 44,
-    height: 44,
+    width: 32,
+    height: 32,
     borderRadius: radius.md,
   },
   header: {
-    gap: spacing.sm,
+    gap: spacing.xs + spacing.xxs,
   },
   body: {
     gap: spacing.lg,

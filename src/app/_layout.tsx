@@ -1,5 +1,4 @@
-import { Fraunces_500Medium } from '@expo-google-fonts/fraunces';
-import { Inter_400Regular, Inter_500Medium } from '@expo-google-fonts/inter';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -18,17 +17,19 @@ import { useTranslation } from '@/shared/i18n';
 import { initMonitoring, setMonitoringUser, wrapRoot } from '@/shared/lib/monitoring';
 import { createQueryClient } from '@/shared/lib/queryClient';
 import { supabase } from '@/shared/lib/supabase';
-import { colors } from '@/shared/theme';
+import { colors, injectWebStyles, typography } from '@/shared/theme';
 
 // Must run before the first render so startup crashes are reported.
 initMonitoring();
+// Browser-only polish (focus ring, transitions); a no-op on iOS and Android.
+injectWebStyles();
 
 function RootLayout() {
   const [queryClient] = useState(createQueryClient);
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
-    Fraunces_500Medium,
+    Inter_600SemiBold,
   });
 
   useEffect(
@@ -89,9 +90,14 @@ function RootNavigator() {
   const modalHeader = (title: string) => ({
     headerShown: true,
     title,
-    headerTintColor: colors.accent,
-    headerTitleStyle: { color: colors.textPrimary },
-    headerStyle: { backgroundColor: colors.surface },
+    headerTintColor: colors.textSecondary,
+    headerTitleStyle: {
+      color: colors.textPrimary,
+      fontFamily: typography.subheading.fontFamily,
+      fontSize: typography.subheading.fontSize,
+    },
+    headerStyle: { backgroundColor: colors.background },
+    headerShadowVisible: false,
   });
 
   return (

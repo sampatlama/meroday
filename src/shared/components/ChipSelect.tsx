@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { colors, radius, spacing, touchTarget } from '@/shared/theme';
 
 import { AppText } from './AppText';
+import type { InteractionState } from './interaction';
 
 export interface Chip<T extends string> {
   value: T;
@@ -45,8 +46,9 @@ export function ChipSelect<T extends string>({
         accessibilityRole="radio"
         accessibilityLabel={option.sublabel ? `${option.label} ${option.sublabel}` : option.label}
         accessibilityState={{ checked: selected, disabled }}
-        style={({ pressed }) => [
+        style={({ pressed, hovered }: InteractionState) => [
           styles.chip,
+          hovered && !selected && !disabled && styles.hovered,
           selected && styles.selected,
           pressed && !selected && styles.pressed,
           disabled && styles.disabled,
@@ -54,11 +56,11 @@ export function ChipSelect<T extends string>({
       >
         {option.color ? <View style={[styles.dot, { backgroundColor: option.color }]} /> : null}
         <View style={styles.text}>
-          <AppText variant="label" tone={selected ? 'inverse' : 'primary'} align="center">
+          <AppText variant="label" tone={selected ? 'accent' : 'primary'} align="center">
             {option.label}
           </AppText>
           {option.sublabel ? (
-            <AppText variant="caption" tone={selected ? 'inverse' : 'muted'} align="center">
+            <AppText variant="caption" tone={selected ? 'accent' : 'muted'} align="center">
               {option.sublabel}
             </AppText>
           ) : null}
@@ -110,11 +112,15 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  hovered: {
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceHover,
+  },
   selected: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentSubtle,
     borderColor: colors.accent,
   },
   pressed: {
@@ -124,9 +130,9 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   text: {
     alignItems: 'center',
